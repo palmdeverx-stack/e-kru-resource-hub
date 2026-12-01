@@ -13,19 +13,20 @@ import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
+import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import TableContainer from '@mui/material/TableContainer';
-import TablePagination from '@mui/material/TablePagination';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { formatThaiDateTime } from 'src/utils/timezone';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
+
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
 
 type AuditItem = {
   id: string;
@@ -68,7 +69,7 @@ export function SecurityAuditView() {
   const [items, setItems] = useState<AuditItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
   const [category, setCategory] = useState('');
   const [result, setResult] = useState('');
   const [loading, setLoading] = useState(true);
@@ -158,7 +159,7 @@ export function SecurityAuditView() {
       <Card>
         <TableContainer>
           <Table>
-            <TableHead>
+            <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
               <TableRow>
                 <TableCell>วันเวลา</TableCell>
                 <TableCell>ผู้กระทำ</TableCell>
@@ -172,7 +173,7 @@ export function SecurityAuditView() {
               {loading ? (
                 <TableRow>
                   <TableCell colSpan={6} align="center" sx={{ py: 8 }}>
-                    <CircularProgress size={32} />
+                    <SplashScreen />
                   </TableCell>
                 </TableRow>
               ) : items.length === 0 ? (
@@ -228,7 +229,7 @@ export function SecurityAuditView() {
             </TableBody>
           </Table>
         </TableContainer>
-        <TablePagination
+        <TablePaginationCustom
           component="div"
           count={total}
           page={page}

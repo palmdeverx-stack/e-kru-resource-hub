@@ -15,10 +15,10 @@ import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import LinearProgress from '@mui/material/LinearProgress';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { SCHOOL_FEATURES } from 'src/lib/school-subscription-config';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiTeamLine,
   RiSchoolLine,
@@ -120,7 +120,7 @@ export function MarketplaceSchoolLicensesView() {
 
       {loading ? (
         <Box sx={{ py: 12, textAlign: 'center' }}>
-          <CircularProgress />
+          <SplashScreen />
         </Box>
       ) : licenses.length ? (
         <Stack spacing={2.5} sx={{ mt: 4 }}>

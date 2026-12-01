@@ -9,13 +9,13 @@ import Avatar from '@mui/material/Avatar';
 import Typography from '@mui/material/Typography';
 import { useTheme, type Theme, type SxProps } from '@mui/material/styles';
 
+import { paths } from 'src/routes/paths';
 import { usePathname } from 'src/routes/hooks';
 import { RouterLink } from 'src/routes/components';
 
-import { useMarketplaceBrand } from 'src/components/marketplace-brand';
 import { RiStore2Line, RiShieldStarFill, RiVerifiedBadgeFill } from 'src/components/remix-icon';
 
-import { isSellerProfileVerified, isSystemMarketplaceSeller } from './seller-completion';
+import { isSellerProfileVerified, getMarketplaceSellerLogo, isSystemMarketplaceSeller } from './seller-completion';
 
 type SellerSummary =
   | (Pick<
@@ -39,6 +39,16 @@ type Props = {
   nameSx?: SxProps<Theme>;
 };
 
+export function getMarketplaceSellerHref(seller: SellerSummary, pathname: string) {
+  if (isSystemMarketplaceSeller(seller)) return paths.marketplace.officialProducts;
+  const sellerId = seller?.id && /^[0-9a-f-]{36}$/i.test(seller.id) ? seller.id : '';
+  const identifier = seller?.slug || sellerId;
+  if (!identifier) return '';
+  return pathname.startsWith('/dashboard')
+    ? `/dashboard/store/${identifier}`
+    : paths.marketplace.store(identifier);
+}
+
 export function MarketplaceSellerLink({
   seller,
   avatarSize = 32,
@@ -50,19 +60,11 @@ export function MarketplaceSellerLink({
   nameSx,
 }: Props) {
   const theme = useTheme();
-  const brand = useMarketplaceBrand();
   const pathname = usePathname();
   const name = seller?.display_name || fallbackName;
-  const logoUrl =
-    seller?.logo_url?.trim() ||
-    (isSystemMarketplaceSeller(seller) ? brand?.logoUrl || brand?.transparentLogoUrl : undefined);
-  const sellerId = seller?.id && /^[0-9a-f-]{36}$/i.test(seller.id) ? seller.id : '';
-  const storeIdentifier = seller?.slug || sellerId;
-  const href = storeIdentifier
-    ? pathname.startsWith('/dashboard')
-      ? `/dashboard/store/${storeIdentifier}`
-      : `/store/${storeIdentifier}`
-    : '';
+  const isSystemStore = isSystemMarketplaceSeller(seller);
+  const logoUrl = getMarketplaceSellerLogo(seller);
+  const href = getMarketplaceSellerHref(seller, pathname);
 
   const content = (
     <Stack direction="row" spacing={1} alignItems="center" sx={sx}>
@@ -76,6 +78,10 @@ export function MarketplaceSellerLink({
             flexShrink: 0,
             bgcolor: 'primary.lighter',
             color: 'primary.main',
+            ...(isSystemStore && {
+              bgcolor: 'background.paper',
+              '& .MuiAvatar-img': { objectFit: 'contain' },
+            }),
           }}
         >
           <RiStore2Line size={Math.max(15, Math.round(avatarSize * 0.46))} />
@@ -98,7 +104,7 @@ export function MarketplaceSellerLink({
               style={{ flexShrink: 0 }}
             />
           )}
-          {isSystemMarketplaceSeller(seller) && (
+          {isSystemStore && (
             <RiShieldStarFill
               size={nameVariant === 'h4' ? 24 : 18}
               color={theme.palette.primary.main}
@@ -118,7 +124,7 @@ export function MarketplaceSellerLink({
       component={RouterLink}
       href={href}
       data-marketplace-seller-link
-      aria-label={`ดูโปรไฟล์ร้าน ${name}`}
+      aria-label={isSystemStore ? 'ดูสินค้าทางการ' : `ดูโปรไฟล์ร้าน ${name}`}
       sx={{
         minWidth: 0,
         display: 'inline-flex',

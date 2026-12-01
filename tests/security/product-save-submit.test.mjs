@@ -33,7 +33,7 @@ function setup({ valid = true, fail = false } = {}) {
     updateProduct: async () => { state.updates++; if (fail) throw Error('write failed'); return { product: {} }; },
     getManagedProduct: async () => ({ product: {} }),
     setTags: () => {}, syncPendingImages: async () => {}, syncPendingFiles: async () => {},
-    hydrate: () => {}, router: { push: () => {}, replace: () => {} },
+    hydrate: () => {}, sellerReturnHref: '/dashboard/seller', productEditHref: (id) => '/edit/' + id, router: { push: () => {}, replace: () => {} },
   };
   vm.createContext(context);
   vm.runInContext(ts.transpileModule(handler + '\nglobalThis.save = saveProduct;', { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context);

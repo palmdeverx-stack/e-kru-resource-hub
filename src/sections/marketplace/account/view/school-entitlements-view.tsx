@@ -11,12 +11,12 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { CONFIG } from 'src/global-config';
 import { useTranslate } from 'src/locales';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiKey2Line,
   RiSchoolLine,
@@ -149,7 +149,7 @@ export function SchoolEntitlementsView({ embedded = false }: { embedded?: boolea
 
       {loading ? (
         <Box sx={{ py: 14, textAlign: 'center' }}>
-          <CircularProgress />
+          <SplashScreen />
         </Box>
       ) : entitlements.length ? (
         <Grid container spacing={3} sx={{ mt: 3 }}>

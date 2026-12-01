@@ -13,21 +13,24 @@ import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
+import Container from '@mui/material/Container';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
+import TableHead from '@mui/material/TableHead';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
+import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
-import { RiAddLine, RiEditLine, RiDeleteBinLine, RiSettings3Line } from 'src/components/remix-icon';
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
+import { RiAddLine , RiEditLine, RiSearchLine, RiDeleteBinLine, RiSettings3Line } from 'src/components/remix-icon';
 
 import { useAuthContext } from 'src/auth/hooks';
 
@@ -84,6 +87,9 @@ export function MarketplaceLookupManagementView({
 }: Props) {
   const { user } = useAuthContext();
   const [items, setItems] = useState<LookupItem[]>([]);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -179,8 +185,18 @@ export function MarketplaceLookupManagementView({
   const behaviorName = (value: string | undefined) =>
     behaviorOptions?.find((option) => option.value === value)?.label ?? value;
 
+  const searchTerm = search.trim().toLowerCase();
+  const filteredItems = items.filter((item) =>
+    [item.name, item.code, item.description].join(' ').toLowerCase().includes(searchTerm)
+  );
+  const activePage = Math.min(page, Math.max(0, Math.ceil(filteredItems.length / rowsPerPage) - 1));
+  const paginatedItems = filteredItems.slice(
+    activePage * rowsPerPage,
+    (activePage + 1) * rowsPerPage
+  );
+
   return (
-    <Box sx={{ p: { xs: 2.5, md: 4 } }}>
+    <Container maxWidth={false} sx={{ py: { xs: 3 } }}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         justifyContent="space-between"
@@ -206,15 +222,36 @@ export function MarketplaceLookupManagementView({
         </Alert>
       )}
 
-      <Card sx={{ mt: 3 }}>
+      <Card variant="outlined" sx={{ p: 2.5, mt: 3, mb: 3, borderRadius: 3 }}>
+        <TextField
+          fullWidth
+          placeholder="ค้นหาชื่อ รหัส หรือคำอธิบาย"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(0);
+          }}
+          slotProps={{
+            htmlInput: { 'aria-label': 'ค้นหาชื่อ รหัส หรือคำอธิบาย' },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <RiSearchLine />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+      </Card>
+      <Card variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
         {loading ? (
           <Box sx={{ minHeight: 320, display: 'grid', placeItems: 'center' }}>
-            <CircularProgress />
+            <SplashScreen />
           </Box>
         ) : (
           <TableContainer>
-            <Table>
-              <TableHead>
+            <Table sx={{ minWidth: 680 }}>
+              <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
                 <TableRow>
                   <TableCell>{title}</TableCell>
                   {behaviorKey && <TableCell>{behaviorLabel}</TableCell>}
@@ -224,7 +261,7 @@ export function MarketplaceLookupManagementView({
                 </TableRow>
               </TableHead>
               <TableBody>
-                {items.map((item) => (
+                {paginatedItems.map((item) => (
                   <TableRow key={item.id} hover>
                     <TableCell>
                       <Stack direction="row" spacing={1.5} alignItems="center">
@@ -269,16 +306,31 @@ export function MarketplaceLookupManagementView({
                     </TableCell>
                   </TableRow>
                 ))}
-                {!items.length && (
+                {!filteredItems.length && (
                   <TableRow>
                     <TableCell colSpan={behaviorKey ? 5 : 4} sx={{ py: 10, textAlign: 'center' }}>
-                      ยังไม่มีข้อมูล
+                      {searchTerm ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีข้อมูล'}
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
           </TableContainer>
+        )}
+        {!loading && (
+          <TablePaginationCustom
+            count={filteredItems.length}
+            page={activePage}
+            rowsPerPage={rowsPerPage}
+            rowsPerPageOptions={[10, 20, 50]}
+            labelRowsPerPage="แถวต่อหน้า"
+            labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count}`}
+            onPageChange={(_, nextPage) => setPage(nextPage)}
+            onRowsPerPageChange={(event) => {
+              setRowsPerPage(Number(event.target.value));
+              setPage(0);
+            }}
+          />
         )}
       </Card>
 
@@ -373,6 +425,6 @@ export function MarketplaceLookupManagementView({
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </Container>
   );
 }

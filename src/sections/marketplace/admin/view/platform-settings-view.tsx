@@ -17,7 +17,6 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 import FormControlLabel from '@mui/material/FormControlLabel';
 
 import { fDateTime } from 'src/utils/format-time';
@@ -27,6 +26,7 @@ import { apiFetch as fetch } from 'src/lib/api-fetch';
 import { Upload } from 'src/components/upload';
 import { toast } from 'src/components/snackbar';
 import { Form } from 'src/components/hook-form';
+import { SplashScreen } from 'src/components/loading-screen';
 
 import { useAuthContext } from 'src/auth/hooks';
 
@@ -425,7 +425,7 @@ export function MarketplacePlatformSettingsView() {
         <Card sx={{ p: { xs: 2.5, md: 4 } }}>
           {loading ? (
             <Box sx={{ minHeight: 260, display: 'grid', placeItems: 'center' }}>
-              <CircularProgress />
+              <SplashScreen />
             </Box>
           ) : (
             <Stack spacing={2.5}>

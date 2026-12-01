@@ -10,6 +10,7 @@ import { encryptCredential } from 'src/lib/credential-cipher';
 import { sendSchoolInviteEmail } from 'src/lib/school-invite-email';
 import { seedDefaultDepartments } from 'src/lib/default-departments';
 import { linkStaffToSupabaseAuth } from 'src/lib/staff-supabase-auth';
+import { listPageMetadata, readListPagination } from 'src/lib/list-pagination';
 
 // ----------------------------------------------------------------------
 
@@ -36,12 +37,21 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'ไม่มีสิทธิ์เข้าถึง' }, { status: 403 });
   }
 
-  const { data: schools, error } = await supabaseAdmin
+  const pagination = readListPagination(new URL(request.url).searchParams);
+  if (!pagination.valid) {
+    return NextResponse.json({ message: 'พารามิเตอร์แบ่งหน้าไม่ถูกต้อง' }, { status: 400 });
+  }
+
+  let query = supabaseAdmin
     .from('schools')
     .select(
-      'id, name, name_en, code, logo_url, is_active, created_at, subscription:school_subscriptions(plan_name, status, ends_at)'
+      'id, name, name_en, code, logo_url, is_active, created_at, subscription:school_subscriptions(plan_name, status, ends_at)',
+      { count: pagination.enabled ? 'exact' : undefined }
     )
     .order('created_at', { ascending: false });
+
+  if (pagination.enabled) query = query.order('id', { ascending: false }).range(pagination.from, pagination.to);
+  const { data: schools, error, count } = await query;
 
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 500 });
@@ -63,7 +73,13 @@ export async function GET(request: Request) {
     })
   );
 
-  return NextResponse.json({ schools: withCounts });
+  return NextResponse.json(
+    {
+      schools: withCounts,
+      ...(pagination.enabled && { pagination: listPageMetadata(pagination, count ?? 0) }),
+    },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  );
 }
 
 export async function POST(request: Request) {

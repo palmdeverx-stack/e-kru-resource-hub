@@ -62,7 +62,7 @@ function setup({ authorized = true, scanRejected = false, insertError = false } 
     'src/lib/server-image-optimizer': { optimizeUploadedImage: () => { throw new Error('unexpected image'); } },
     'src/lib/malware-scanner': { scanBufferForMalware: async () => ({ status: scanRejected ? 'rejected' : 'safe', engine: 'clamav', detail: 'test result' }), MalwareScannerUnavailableError: class extends Error {} },
     'src/sections/marketplace/seller/server/product-media': { refreshedFiles: async () => rows },
-    'src/sections/marketplace/seller/server/owned-seller': { ownedSellerId: async () => ({ id: 'seller', status: 'active' }), ownedProduct: async () => ({ id: productId }) },
+    'src/sections/marketplace/seller/server/owned-seller': { managedProductSeller: async () => ({ id: 'seller', status: 'active' }), ownedProduct: async () => ({ id: productId }) },
     'src/sections/marketplace/seller/server/product-upload-ticket': tickets,
     'src/sections/marketplace/shared/product-upload-policy': policy,
   });

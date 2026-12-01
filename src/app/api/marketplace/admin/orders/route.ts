@@ -4,7 +4,11 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { requireRole, isActiveTokenAccount } from 'src/lib/auth-token';
 
-import { orderStatus, adminOrdersPageSize } from 'src/sections/marketplace/admin/order-list';
+import {
+  orderStatus,
+  adminOrdersPageSize,
+  adminOrdersPageSizeOptions,
+} from 'src/sections/marketplace/admin/order-list';
 
 const filtersSchema = z.object({
   page: z.coerce
@@ -12,6 +16,7 @@ const filtersSchema = z.object({
     .int()
     .min(0)
     .max(Math.floor(2_147_483_647 / adminOrdersPageSize) - 1),
+  limit: z.coerce.number().refine((limit) => adminOrdersPageSizeOptions.includes(limit)),
   status: z.string().refine((status) => status === '' || Object.hasOwn(orderStatus, status)),
   id: z.union([z.uuid(), z.literal('')]),
   search: z.string().trim().max(100),
@@ -26,6 +31,7 @@ export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
   const filters = filtersSchema.safeParse({
     page: params.get('page') ?? '0',
+    limit: params.get('limit') ?? String(adminOrdersPageSize),
     status: params.get('status') ?? '',
     id: params.get('id') ?? '',
     search: params.get('search') ?? '',
@@ -34,8 +40,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'ตัวกรองคำสั่งซื้อไม่ถูกต้อง' }, { status: 400 });
   }
 
-  const { page, status, id, search } = filters.data;
-  const offset = page * adminOrdersPageSize;
+  const { page, limit, status, id, search } = filters.data;
+  const offset = page * limit;
   let searchResult: { ids: string[]; total: number } | undefined;
   if (search) {
     const { data, error } = await supabaseAdmin.rpc('search_marketplace_admin_orders', {
@@ -69,8 +75,8 @@ export async function GET(request: Request) {
     .order('id', { ascending: false });
 
   query = searchResult
-    ? query.in('id', searchResult.ids)
-    : query.range(offset, offset + adminOrdersPageSize - 1);
+    ? query.in('id', searchResult.ids.slice(0, limit))
+    : query.range(offset, offset + limit - 1);
 
   if (status) query = query.eq('status', status);
   if (id) query = query.eq('id', id);

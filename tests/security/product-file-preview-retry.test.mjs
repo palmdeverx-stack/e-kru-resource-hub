@@ -12,7 +12,7 @@ test('retry uploads only the failed group and keeps preview files separate', asy
   const calls = [];
   let fail = true;
   const state = {
-    files: [], pendingDeletedFileIds: [], pendingFilePreview: {},
+    skipsFileUpload: false, files: [], pendingDeletedFileIds: [], pendingFilePreview: {},
     pendingProductFiles: [
       { key: 'real', file: { name: 'full.pdf', size: 10 }, isPreview: false },
       { key: 'preview', file: { name: 'sample.pdf', size: 10 }, isPreview: true },

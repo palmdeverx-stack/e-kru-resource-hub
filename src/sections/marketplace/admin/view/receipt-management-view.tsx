@@ -14,28 +14,27 @@ import Divider from '@mui/material/Divider';
 import TableRow from '@mui/material/TableRow';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
+import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import GlobalStyles from '@mui/material/GlobalStyles';
 import ToggleButton from '@mui/material/ToggleButton';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
-import TablePagination from '@mui/material/TablePagination';
-import CircularProgress from '@mui/material/CircularProgress';
+import InputAdornment from '@mui/material/InputAdornment';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 
 import { formatThaiDateTime } from 'src/utils/timezone';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import { MarketplaceBrand } from 'src/components/marketplace-brand';
-import {
-  RiEyeLine,
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
+import { RiEyeLine ,
   RiSearchLine,
   RiPrinterLine,
   RiReceiptLine,
@@ -374,7 +373,7 @@ export function MarketplaceReceiptManagementView() {
           </Alert>
         )}
 
-        <Card sx={{ p: 2.5, mb: 3 }}>
+        <Card variant="outlined" sx={{ p: 2.5, mb: 3, borderRadius: 3 }}>
           <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2}>
             <TextField
               fullWidth
@@ -382,6 +381,7 @@ export function MarketplaceReceiptManagementView() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="ค้นหาเลขใบเสร็จ ชื่อ อีเมล เลขผู้เสียภาษี หรือรหัสชำระเงิน"
               slotProps={{
+                htmlInput: { 'aria-label': 'ค้นหาเลขใบเสร็จ ชื่อ อีเมล เลขผู้เสียภาษี หรือรหัสชำระเงิน' },
                 input: {
                   startAdornment: (
                     <InputAdornment position="start">
@@ -407,14 +407,15 @@ export function MarketplaceReceiptManagementView() {
 
         {loading ? (
           <Box sx={{ py: 10, textAlign: 'center' }}>
-            <CircularProgress />
+            <SplashScreen />
           </Box>
         ) : filteredItems.length ? (
           <Card>
             <TableContainer>
               <Table sx={{ minWidth: 1180 }}>
-                <TableHead>
+                <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
                   <TableRow>
+                    <TableCell align="center" sx={{ width: 64 }}>ลำดับ</TableCell>
                     <TableCell>เลขที่ใบเสร็จ / การชำระ</TableCell>
                     <TableCell>ผู้ซื้อ</TableCell>
                     <TableCell>วันที่</TableCell>
@@ -426,10 +427,13 @@ export function MarketplaceReceiptManagementView() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {paginatedItems.map((item) => {
+                  {paginatedItems.map((item, index) => {
                     const receipt = item.receipt;
                     return (
                       <TableRow key={item.id} hover>
+                        <TableCell align="center">
+                          {(page * rowsPerPage + index + 1).toLocaleString('th-TH')}
+                        </TableCell>
                         <TableCell>
                           <Typography variant="subtitle2">
                             {receipt?.receipt_number ?? `PAY-${item.id.slice(0, 8).toUpperCase()}`}
@@ -520,7 +524,7 @@ export function MarketplaceReceiptManagementView() {
                 </TableBody>
               </Table>
             </TableContainer>
-            <TablePagination
+            <TablePaginationCustom
               component="div"
               count={filteredItems.length}
               page={page}
@@ -531,7 +535,7 @@ export function MarketplaceReceiptManagementView() {
                 setRowsPerPage(Number(event.target.value));
                 setPage(0);
               }}
-              labelRowsPerPage="แถวต่อหน้า:"
+              labelRowsPerPage="แถวต่อหน้า"
               labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count}`}
             />
           </Card>

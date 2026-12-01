@@ -21,6 +21,7 @@ import { RouterLink } from 'src/routes/components';
 import { useTranslate } from 'src/locales';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiBankLine,
   RiUserLine,
@@ -204,6 +205,7 @@ export function MarketplaceAdminOverviewView() {
 
   return (
     <Container maxWidth={false} sx={{ py: { xs: 3 } }}>
+      {loading && <SplashScreen />}
       <Card
         variant="outlined"
         sx={{

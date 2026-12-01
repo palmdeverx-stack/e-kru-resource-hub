@@ -12,23 +12,28 @@ import Grid from '@mui/material/Grid';
 import Tabs from '@mui/material/Tabs';
 import Chip from '@mui/material/Chip';
 import Card from '@mui/material/Card';
+import Table from '@mui/material/Table';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Dialog from '@mui/material/Dialog';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
+import TableRow from '@mui/material/TableRow';
 import Skeleton from '@mui/material/Skeleton';
 import MenuItem from '@mui/material/MenuItem';
-import TextField from '@mui/material/TextField';
+import TableCell from '@mui/material/TableCell';
+import TableBody from '@mui/material/TableBody';
 import Container from '@mui/material/Container';
 import { useTheme } from '@mui/material/styles';
-import Pagination from '@mui/material/Pagination';
+import TextField from '@mui/material/TextField';
+import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import IconButton from '@mui/material/IconButton';
 import DialogTitle from '@mui/material/DialogTitle';
 import ToggleButton from '@mui/material/ToggleButton';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
+import TableContainer from '@mui/material/TableContainer';
 import InputAdornment from '@mui/material/InputAdornment';
 import CircularProgress from '@mui/material/CircularProgress';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
@@ -38,16 +43,17 @@ import { RouterLink } from 'src/routes/components';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
-import {
-  RiAddLine,
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table';
+import { RiAddLine ,
   RiEyeLine,
   RiStarFill,
   RiEditLine,
   RiTimeLine,
   RiMore2Line,
   RiListCheck,
-  RiEyeOffLine,
   RiSearchLine,
+  RiEyeOffLine,
   RiStore2Line,
   RiWallet3Line,
   RiBookOpenLine,
@@ -122,7 +128,7 @@ type DashboardFinance = {
   schedule: { nextPayoutAt: string };
 };
 
-const PAGE_SIZE = 8;
+const DEFAULT_ROWS_PER_PAGE = 10;
 const EMPTY_PRODUCT_COUNTS: ProductCounts = {
   all: 0,
   draft: 0,
@@ -138,6 +144,9 @@ export function MarketplaceSellerDashboardView() {
   const queryClient = useQueryClient();
   const { user, loading: authLoading } = useAuthContext();
   const isSystemStore = user?.role === 'master_admin';
+  const newProductHref = isSystemStore
+    ? paths.marketplace.officialStoreProductNew
+    : paths.marketplace.productNew;
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState<MarketplaceProduct | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
@@ -148,6 +157,7 @@ export function MarketplaceSellerDashboardView() {
   const [productSearch, setProductSearch] = useState('');
   const [debouncedProductSearch, setDebouncedProductSearch] = useState('');
   const [productPage, setProductPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(DEFAULT_ROWS_PER_PAGE);
   useEffect(() => {
     const timeout = window.setTimeout(() => setDebouncedProductSearch(productSearch.trim()), 300);
     return () => window.clearTimeout(timeout);
@@ -165,24 +175,28 @@ export function MarketplaceSellerDashboardView() {
     queryKey: [
       'seller-dashboard-products',
       user?.id,
+      isSystemStore,
+      seller?.id,
       debouncedProductSearch,
       productFilter,
       productPage,
+      rowsPerPage,
     ],
     queryFn: ({ signal }) =>
       getProducts(
         {
           mine: true,
+          official: isSystemStore,
           cards: true,
           q: debouncedProductSearch || undefined,
           status: productFilter,
           page: productPage,
-          limit: PAGE_SIZE,
+          limit: rowsPerPage,
         },
         { signal }
       ),
-    enabled: !authLoading && !!user?.id,
-    staleTime: 30_000,
+    enabled: !authLoading && !!user?.id && (!isSystemStore || seller?.status === 'active'),
+    staleTime: 0,
   });
   const products = productsQuery.data?.products ?? [];
   const productsLoading = productsQuery.isPending;
@@ -279,11 +293,7 @@ export function MarketplaceSellerDashboardView() {
   };
 
   if (loading) {
-    return (
-      <Box sx={{ minHeight: 480, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   return (
@@ -325,7 +335,7 @@ export function MarketplaceSellerDashboardView() {
             {tx('เริ่มเปิดร้าน')}
           </Button>
         </Card>
-      ) : !isSystemStore && seller.status !== 'active' ? (
+      ) : seller.status !== 'active' ? (
         <SellerReviewState seller={seller} />
       ) : (
         <Stack spacing={{ xs: 3, sm: 4 }}>
@@ -343,13 +353,13 @@ export function MarketplaceSellerDashboardView() {
             </Alert>
           )}
           <Stack
-            direction={{ xs: 'column', sm: 'row' }}
+            direction={{ xs: 'column', md: 'row' }}
             justifyContent="space-between"
-            alignItems={{ sm: 'center' }}
+            alignItems={{ md: 'center' }}
             spacing={2}
           >
             <Box>
-              <Stack direction="row" spacing={1} alignItems="center">
+              <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap">
                 <Typography component="h1" variant="h3" sx={{ fontSize: { xs: 26, sm: 32 }, overflowWrap: 'anywhere' }}>
                   {seller.display_name}
                 </Typography>
@@ -360,7 +370,7 @@ export function MarketplaceSellerDashboardView() {
                     aria-label={tx('ร้านค้าที่ผ่านการตรวจสอบ')}
                   />
                 )}
-                {isSystemMarketplaceSeller(seller) && (
+                {!isSystemStore && isSystemMarketplaceSeller(seller) && (
                   <RiShieldStarFill
                     size={26}
                     color={theme.palette.primary.main}
@@ -370,7 +380,8 @@ export function MarketplaceSellerDashboardView() {
                 {isSystemStore && (
                   <Chip
                     color="primary"
-                    size="medium"
+                    size="small"
+                    variant="soft"
                     icon={<RiShieldStarLine />}
                     label={tx('ร้านทางการ')}
                   />
@@ -381,10 +392,23 @@ export function MarketplaceSellerDashboardView() {
                 {seller.bio || tx('ร้านค้าบน E-KRU Marketplace')}
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1} sx={{ width: { xs: 1, sm: 'auto' } }}>
+            <Stack direction="row" gap={1} flexWrap="wrap" sx={{ width: { xs: 1, md: 'auto' } }}>
+              {isSystemStore && !seller.is_hidden && (
+                <Button
+                  component={RouterLink}
+                  href={paths.marketplace.officialProducts}
+                  sx={{ minHeight: 44 }}
+                >
+                  {tx('ดูสินค้าทางการ')}
+                </Button>
+              )}
               <Button
                 component={RouterLink}
-                href={paths.marketplace.sellerProfileEdit}
+                href={
+                  isSystemStore
+                    ? paths.marketplace.officialStoreProfileEdit
+                    : paths.marketplace.sellerProfileEdit
+                }
                 color="inherit"
                 variant="outlined"
                 sx={{ flex: { xs: 1, sm: 'initial' }, minHeight: 44 }}
@@ -393,7 +417,7 @@ export function MarketplaceSellerDashboardView() {
               </Button>
               <Button
                 component={RouterLink}
-                href="/dashboard/seller/products/new"
+                href={newProductHref}
                 variant="contained"
                 sx={{ flex: { xs: 1.5, sm: 'initial' }, minHeight: 44 }}
                 startIcon={<RiAddLine />}
@@ -447,7 +471,11 @@ export function MarketplaceSellerDashboardView() {
             </Grid>
           </Grid>
 
-          <Card id="seller-products" variant="outlined" sx={{ overflow: 'hidden' }}>
+          <Card
+            id="seller-products"
+            variant="outlined"
+            sx={{ overflow: 'hidden', scrollMarginTop: { xs: 72, md: 96 } }}
+          >
             <Stack
               direction={{ xs: 'column', md: 'row' }}
               alignItems={{ md: 'center' }}
@@ -456,7 +484,9 @@ export function MarketplaceSellerDashboardView() {
               sx={{ p: { xs: 2.5, md: 3 } }}
             >
               <Box>
-                <Typography variant="h4"> {tx('สินค้าของฉัน')} </Typography>
+                <Typography component="h2" variant="h4">
+                  {isSystemStore ? tx('สินค้าร้านทางการ') : tx('สินค้าของฉัน')}
+                </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                   {tx('ค้นหา แก้ไข และติดตามสถานะสินค้าที่ส่งเข้าแพลตฟอร์มซื้อขาย')}
                 </Typography>
@@ -467,19 +497,19 @@ export function MarketplaceSellerDashboardView() {
                 sx={{ width: { xs: 1, md: 'auto' } }}
               >
                 <TextField
-                  size="small"
                   value={productSearch}
                   placeholder={tx('ค้นหาชื่อหรือหมวดหมู่สินค้า')}
                   onChange={(event) => {
                     setProductSearch(event.target.value);
                     setProductPage(1);
                   }}
-                  sx={{ width: { xs: 1, md: 320 } }}
+                  sx={{ minWidth: 0, width: { xs: 1, md: 280 } }}
                   slotProps={{
+                    htmlInput: { 'aria-label': tx('ค้นหาชื่อหรือหมวดหมู่สินค้า') },
                     input: {
                       startAdornment: (
                         <InputAdornment position="start">
-                          <RiSearchLine size={18} />
+                          <RiSearchLine />
                         </InputAdornment>
                       ),
                     },
@@ -493,11 +523,11 @@ export function MarketplaceSellerDashboardView() {
                   onChange={(_event, value: ProductView | null) => value && setProductView(value)}
                   sx={{
                     flexShrink: 0,
-                    '& .MuiToggleButton-root': { gap: 0.75, px: 1.5 },
+                    '& .MuiToggleButton-root': { gap: 0.75, px: 1.5, minHeight: 40 },
                   }}
                 >
-                  <ToggleButton value="list" aria-label={tx('แสดงแบบรายการ')}>
-                    <RiListCheck size={18} /> {tx('รายการ')}
+                  <ToggleButton value="list" aria-label={tx('แสดงแบบตาราง')}>
+                    <RiListCheck size={18} /> {tx('ตาราง')}
                   </ToggleButton>
                   <ToggleButton value="grid" aria-label={tx('แสดงแบบกริดที่ลูกค้าเห็น')}>
                     <RiLayoutGridLine size={18} /> {tx('กริดลูกค้า')}
@@ -533,6 +563,11 @@ export function MarketplaceSellerDashboardView() {
               <Box sx={{ py: 8, display: 'grid', placeItems: 'center' }}>
                 <CircularProgress size={32} />
               </Box>
+            ) : productsQuery.isError && !productsQuery.data ? (
+              <Stack spacing={1} alignItems="center" sx={{ py: 6, px: 3 }} role="status">
+                <Typography variant="subtitle1">{productsQuery.error.message}</Typography>
+                <Button onClick={() => void productsQuery.refetch()}>{tx('ลองใหม่')}</Button>
+              </Stack>
             ) : products.length && productView === 'grid' ? (
               <Box sx={{ p: { xs: 2, md: 3 }, bgcolor: 'background.neutral' }}>
                 <Alert
@@ -600,167 +635,116 @@ export function MarketplaceSellerDashboardView() {
                 </Grid>
               </Box>
             ) : products.length ? (
-              <Stack spacing={1.5} sx={{ p: { xs: 1.5, md: 2 }, bgcolor: 'background.neutral' }}>
-                {products.map((product) => {
-                  const coverUrl =
-                    product.images?.find((image) => image.is_cover)?.url ??
-                    product.images?.[0]?.url ??
-                    product.cover_url ??
-                    undefined;
-                  return (
-                    <Box
-                      key={product.id}
-                      sx={{
-                        p: { xs: 1.5, sm: 2 },
-                        display: 'grid',
-                        columnGap: { xs: 1.5, sm: 2 },
-                        rowGap: { xs: 1.5, md: 1 },
-                        border: '1px solid',
-                        borderRadius: 2.5,
-                        borderColor: 'divider',
-                        bgcolor: 'background.paper',
-                        gridTemplateColumns: {
-                          xs: '80px minmax(0, 1fr)',
-                          sm: '104px minmax(0, 1fr)',
-                          md: '112px minmax(0, 1fr) auto',
-                        },
-                        gridTemplateAreas: {
-                          xs: '"image content" "actions actions" "notice notice"',
-                          md: '"image content actions" "image notice notice"',
-                        },
-                        transition: 'border-color 160ms ease, box-shadow 160ms ease',
-                        '&:hover': { borderColor: 'primary.light', boxShadow: 2 },
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: 1,
-                          gridArea: 'image',
-                          overflow: 'hidden',
-                          aspectRatio: '1 / 1',
-                          alignSelf: 'start',
-                          display: 'grid',
-                          borderRadius: 2,
-                          placeItems: 'center',
-                          color: 'primary.main',
-                          bgcolor: 'primary.lighter',
-                        }}
-                      >
-                        {coverUrl ? (
-                          <Box
-                            component="img"
-                            src={coverUrl}
-                            alt={product.title}
-                            loading="lazy"
-                            decoding="async"
-                            sx={{ width: 1, height: 1, display: 'block', objectFit: 'cover' }}
-                          />
-                        ) : (
-                          <RiBookOpenLine size={32} />
-                        )}
-                      </Box>
+              <TableContainer>
+                <Table size="small" aria-label={tx('รายการสินค้า')} sx={{ minWidth: 680 }}>
+                  <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
+                    <TableRow>
+                      <TableCell align="center" sx={{ width: 64 }}>
+                        {tx('ลำดับ')}
+                      </TableCell>
+                      <TableCell>{tx('สินค้า')}</TableCell>
+                      <TableCell>{tx('สถานะ')}</TableCell>
+                      <TableCell align="right">{tx('ราคาขาย')}</TableCell>
+                      <TableCell align="right">{tx('ยอดขาย')}</TableCell>
+                      {isSystemStore && <TableCell align="center">{tx('ผู้ซื้อ')}</TableCell>}
+                      <TableCell align="right">{tx('จัดการ')}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {products.map((product, index) => {
+                      const coverUrl =
+                        product.images?.find((image) => image.is_cover)?.url ??
+                        product.images?.[0]?.url ??
+                        product.cover_url;
+                      const productType = [product.category, product.media_type?.name]
+                        .filter(Boolean)
+                        .join(' · ');
 
-                      <Box sx={{ gridArea: 'content', minWidth: 0, alignSelf: 'center' }}>
-                        <Stack
-                          direction="row"
-                          spacing={1}
-                          alignItems="center"
-                          flexWrap="wrap"
-                          useFlexGap
-                        >
-                          <Typography
-                            variant="subtitle1"
-                            sx={{
-                              minWidth: 0,
-                              fontWeight: 700,
-                              overflow: 'hidden',
-                              display: '-webkit-box',
-                              WebkitLineClamp: 2,
-                              WebkitBoxOrient: 'vertical',
-                            }}
-                          >
-                            {product.title}
-                          </Typography>
-                          <ProductStatusChip product={product} />
-                        </Stack>
-                        {!![product.category, product.media_type?.name].filter(Boolean).length && (
-                          <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            noWrap
-                            sx={{ mt: 0.5 }}
-                          >
-                            {[product.category, product.media_type?.name]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </Typography>
-                        )}
-                        <Stack direction="row" spacing={2.5} alignItems="center" sx={{ mt: 1.25 }}>
-                          <Box>
-                            <Typography variant="caption" color="text.secondary">
-                              {tx('ราคาขาย')}
-                            </Typography>
-                            <Typography
-                              variant="subtitle2"
-                              color="primary.main"
-                              sx={{ fontWeight: 800 }}
-                            >
-                              {money(Number(product.price))}
-                            </Typography>
-                          </Box>
-                          <Box>
-                            <Typography variant="caption" color="text.secondary">
-                              {tx('ยอดขาย')}
-                            </Typography>
-                            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                              {(product.purchase_count ?? 0).toLocaleString(locale)} {tx('สิทธิ์')}
-                            </Typography>
-                          </Box>
-                        </Stack>
-                        {/* <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          display="block"
-                          sx={{ mt: 1 }}
-                        >
-                          สร้างเมื่อ{' '}
-                          {new Intl.DateTimeFormat(locale, {
-                            dateStyle: 'medium',
-                            timeZone: 'Asia/Bangkok',
-                          }).format(new Date(product.created_at))}
-                        </Typography> */}
-                      </Box>
-
-                      <Box
-                        sx={{
-                          gridArea: 'actions',
-                          alignSelf: { xs: 'start', md: 'center' },
-                          justifySelf: { xs: 'stretch', md: 'end' },
-                        }}
-                      >
-                        <SellerProductActions
-                          product={product}
-                          canViewBuyers={isSystemStore}
-                          visibilityBusy={visibilityBusyId === product.id}
-                          onHide={() => setHiding(product)}
-                          onRestore={() => void changeProductVisibility(product, false)}
-                          onDelete={() => setDeleting(product)}
-                        />
-                      </Box>
-
-                      {product.rejection_reason && (
-                        <Alert
-                          severity="error"
-                          variant="outlined"
-                          sx={{ gridArea: 'notice', mt: { xs: 0, md: 0.5 } }}
-                        >
-                          {tx('ไม่ผ่านการอนุมัติ:')} {product.rejection_reason}
-                        </Alert>
-                      )}
-                    </Box>
-                  );
-                })}
-              </Stack>
+                      return (
+                        <TableRow key={product.id} hover>
+                          <TableCell align="center" sx={{ color: 'text.secondary' }}>
+                            {((productPage - 1) * rowsPerPage + index + 1).toLocaleString(locale)}
+                          </TableCell>
+                          <TableCell component="th" scope="row" sx={{ minWidth: 260, py: 1.5 }}>
+                            <Stack direction="row" spacing={1.5} alignItems="center">
+                              <Box
+                                sx={{
+                                  width: 48,
+                                  height: 48,
+                                  flexShrink: 0,
+                                  overflow: 'hidden',
+                                  display: 'grid',
+                                  placeItems: 'center',
+                                  borderRadius: 1,
+                                  color: 'primary.main',
+                                  bgcolor: 'primary.lighter',
+                                }}
+                              >
+                                {coverUrl ? (
+                                  <Box
+                                    component="img"
+                                    src={coverUrl}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    sx={{ width: 1, height: 1, objectFit: 'cover' }}
+                                  />
+                                ) : (
+                                  <RiBookOpenLine size={22} />
+                                )}
+                              </Box>
+                              <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                                <Typography variant="subtitle2">{product.title}</Typography>
+                                {productType && (
+                                  <Typography variant="body2" color="text.secondary">
+                                    {productType}
+                                  </Typography>
+                                )}
+                                {product.rejection_reason && (
+                                  <Typography variant="caption" color="error.main">
+                                    {tx('ไม่ผ่านการอนุมัติ:')} {product.rejection_reason}
+                                  </Typography>
+                                )}
+                              </Box>
+                            </Stack>
+                          </TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            <ProductStatusChip product={product} />
+                          </TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                            {money(Number(product.price))}
+                          </TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                            {(product.purchase_count ?? 0).toLocaleString(locale)} {tx('สิทธิ์')}
+                          </TableCell>
+                          {isSystemStore && (
+                            <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>
+                              {(product.purchase_count ?? 0) > 0 ? (
+                                <SellerProductBuyersButton productId={product.id} />
+                              ) : (
+                                '—'
+                              )}
+                            </TableCell>
+                          )}
+                          <TableCell align="right" sx={{ width: '1%', whiteSpace: 'nowrap' }}>
+                            <Box sx={{ display: 'inline-flex' }}>
+                              <SellerProductActions
+                                product={product}
+                                table
+                                canViewBuyers={false}
+                                visibilityBusy={visibilityBusyId === product.id}
+                                onHide={() => setHiding(product)}
+                                onRestore={() => void changeProductVisibility(product, false)}
+                                onDelete={() => setDeleting(product)}
+                              />
+                            </Box>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
             ) : (
               <Box sx={{ py: 8, px: 3, textAlign: 'center' }}>
                 <Box
@@ -799,7 +783,7 @@ export function MarketplaceSellerDashboardView() {
                 ) : (
                   <Button
                     component={RouterLink}
-                    href="/dashboard/seller/products/new"
+                    href={newProductHref}
                     variant="contained"
                     startIcon={<RiAddLine />}
                     sx={{ mt: 2 }}
@@ -813,25 +797,20 @@ export function MarketplaceSellerDashboardView() {
             {!productsLoading && productTotal > 0 && (
               <>
                 <Divider />
-                <Stack
-                  direction={{ xs: 'column', sm: 'row' }}
-                  alignItems="center"
-                  justifyContent="space-between"
-                  spacing={1.5}
-                  sx={{ px: { xs: 2, md: 3 }, py: 2.5 }}
-                >
-                  <Typography variant="body2" color="text.secondary">
-                    {tx('แสดง')} {(productPage - 1) * PAGE_SIZE + 1}–
-                    {Math.min(productPage * PAGE_SIZE, productTotal)} {tx('จาก')} {productTotal}{' '}
-                    {tx('รายการ')}
-                  </Typography>
-                  <Pagination
-                    page={Math.min(productPage, Math.max(1, productPageCount))}
-                    count={Math.max(1, productPageCount)}
-                    color="primary"
-                    onChange={(_event, value) => setProductPage(value)}
-                  />
-                </Stack>
+                <TablePaginationCustom
+                  count={productTotal}
+                  page={Math.min(productPage, Math.max(1, productPageCount)) - 1}
+                  rowsPerPage={rowsPerPage}
+                  onPageChange={(_event, page) => setProductPage(page + 1)}
+                  onRowsPerPageChange={(event) => {
+                    setRowsPerPage(Number(event.target.value));
+                    setProductPage(1);
+                  }}
+                  labelRowsPerPage={tx('แสดงต่อหน้า')}
+                  labelDisplayedRows={({ from, to, count }) =>
+                    `${from.toLocaleString(locale)}–${to.toLocaleString(locale)} ${tx('จาก')} ${count.toLocaleString(locale)} ${tx('รายการ')}`
+                  }
+                />
               </>
             )}
           </Card>
@@ -1001,11 +980,14 @@ const SellerBusinessOverview = memo(function SellerBusinessOverview({
           display: 'grid',
           gap: 2,
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))', lg: '5fr 4fr 3fr' },
-          alignItems: 'start',
+          alignItems: { xs: 'start', lg: 'stretch' },
         }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <Card variant="outlined" sx={{ p: { xs: 2.25, md: 2.75 }, height: 1 }}>
+          <Card
+            variant="outlined"
+            sx={{ p: { xs: 2.25, md: 2.75 }, height: 1, display: 'flex', flexDirection: 'column' }}
+          >
             <Stack direction="row" justifyContent="space-between" alignItems="center">
               <Box>
                 <Typography variant="h6"> {tx('สินค้าขายดี')} </Typography>
@@ -1017,7 +999,10 @@ const SellerBusinessOverview = memo(function SellerBusinessOverview({
                 {tx('ดูทั้งหมด')}
               </Button>
             </Stack>
-            <Stack spacing={1.25} sx={{ mt: 2 }}>
+            <Stack
+              spacing={1.25}
+              sx={{ mt: 2, ...(!analyticsLoading && !topProducts.length && { flex: 1, justifyContent: 'center' }) }}
+            >
               {analyticsLoading ? (
                 Array.from({ length: 3 }).map((_, index) => (
                   <Skeleton key={index} variant="rounded" height={56} />
@@ -1074,12 +1059,18 @@ const SellerBusinessOverview = memo(function SellerBusinessOverview({
         </Box>
 
         <Box sx={{ minWidth: 0, gridColumn: { sm: 1, lg: 'auto' } }}>
-          <Card variant="outlined" sx={{ p: { xs: 2.25, md: 2.75 }, height: 1 }}>
+          <Card
+            variant="outlined"
+            sx={{ p: { xs: 2.25, md: 2.75 }, height: 1, display: 'flex', flexDirection: 'column' }}
+          >
             <Typography variant="h6"> {tx('รีวิวล่าสุด')} </Typography>
             <Typography variant="caption" color="text.secondary">
               {tx('เสียงตอบรับล่าสุดจากผู้ซื้อ')}
             </Typography>
-            <Stack spacing={1.5} sx={{ mt: 2 }}>
+            <Stack
+              spacing={1.5}
+              sx={{ mt: 2, ...(!analyticsLoading && !reviews.length && { flex: 1, justifyContent: 'center' }) }}
+            >
               {analyticsLoading ? (
                 Array.from({ length: 3 }).map((_, index) => (
                   <Skeleton key={index} variant="rounded" height={64} />
@@ -1266,9 +1257,26 @@ function TaskRow({
   );
 }
 
+function SellerProductBuyersButton({ productId }: { productId: string }) {
+  const { tx } = useDashboardLocale();
+
+  return (
+    <Button
+      component={RouterLink}
+      href={`${paths.marketplace.sellerFinance}?tab=sales&productId=${encodeURIComponent(productId)}`}
+      size="small"
+      variant="outlined"
+      startIcon={<RiShoppingBag3Line />}
+    >
+      {tx('ดูผู้ซื้อ')}
+    </Button>
+  );
+}
+
 function SellerProductActions({
   product,
   compact = false,
+  table = false,
   canViewBuyers,
   visibilityBusy,
   onHide,
@@ -1277,6 +1285,7 @@ function SellerProductActions({
 }: {
   product: MarketplaceProduct;
   compact?: boolean;
+  table?: boolean;
   canViewBuyers: boolean;
   visibilityBusy: boolean;
   onHide: () => void;
@@ -1290,13 +1299,19 @@ function SellerProductActions({
     closeMenu();
     action();
   };
-  const hasSecondaryActions = product.can_hide === true || product.can_delete === true;
+  const canViewProduct = product.status === 'published';
+  const hasBuyers = canViewBuyers && (product.purchase_count ?? 0) > 0;
+  const canRestore = product.status === 'archived';
+  const hasMenuActions = table || product.can_hide === true || product.can_delete === true;
+  const productHref = paths.marketplace.product(product.id);
+  const editHref = paths.marketplace.productEdit(product.id);
+  const editLabel = product.status === 'draft' ? tx('ทำต่อ') : tx('แก้ไข');
 
   return (
     <>
       <Stack
         direction="row"
-        spacing={0.75}
+        spacing={table ? 0 : 0.75}
         alignItems="center"
         sx={{
           flexShrink: 0,
@@ -1305,10 +1320,10 @@ function SellerProductActions({
           justifyContent: { xs: 'flex-start', md: 'flex-end' },
         }}
       >
-        {product.status === 'published' && (
+        {!table && canViewProduct && (
           <Button
             component="a"
-            href={`/product/${product.id}`}
+            href={productHref}
             target="_blank"
             rel="noopener noreferrer"
             size="small"
@@ -1318,28 +1333,19 @@ function SellerProductActions({
             {tx('ดูสินค้า')}
           </Button>
         )}
-        {canViewBuyers && (product.purchase_count ?? 0) > 0 && (
+        {!table && hasBuyers && <SellerProductBuyersButton productId={product.id} />}
+        {!table && (
           <Button
             component={RouterLink}
-            href={`${paths.marketplace.sellerFinance}?tab=sales&productId=${encodeURIComponent(product.id)}`}
+            href={editHref}
             size="small"
-            color="primary"
-            variant="outlined"
-            startIcon={<RiShoppingBag3Line />}
+            variant={product.status === 'archived' ? 'outlined' : 'contained'}
+            startIcon={<RiEditLine />}
           >
-            {tx('ดูผู้ซื้อ')}
+            {editLabel}
           </Button>
         )}
-        <Button
-          component={RouterLink}
-          href={`/dashboard/seller/products/${product.id}/edit`}
-          size="small"
-          variant={product.status === 'archived' ? 'outlined' : 'contained'}
-          startIcon={<RiEditLine />}
-        >
-          {product.status === 'draft' ? tx('ทำต่อ') : tx('แก้ไข')}
-        </Button>
-        {product.status === 'archived' && (
+        {!table && canRestore && (
           <Button
             size="small"
             color="success"
@@ -1351,12 +1357,14 @@ function SellerProductActions({
             {tx('ขายต่อ')}
           </Button>
         )}
-        {hasSecondaryActions && (
+        {hasMenuActions && (
           <IconButton
             size="small"
             aria-label={tx('คำสั่งเพิ่มเติมสำหรับ {{v0}}', { v0: product.title })}
             aria-haspopup="menu"
             aria-expanded={Boolean(menuAnchor)}
+            aria-busy={visibilityBusy}
+            disabled={visibilityBusy}
             onClick={(event) => setMenuAnchor(event.currentTarget)}
             sx={{ border: '1px solid', borderColor: 'divider' }}
           >
@@ -1366,6 +1374,28 @@ function SellerProductActions({
       </Stack>
 
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu}>
+        {table && (
+          <MenuItem component={RouterLink} href={editHref} onClick={closeMenu} sx={{ gap: 1.25 }}>
+            <RiEditLine size={18} /> {editLabel}
+          </MenuItem>
+        )}
+        {table && canViewProduct && (
+          <MenuItem
+            component="a"
+            href={productHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={closeMenu}
+            sx={{ gap: 1.25 }}
+          >
+            <RiEyeLine size={18} /> {tx('ดูสินค้า')}
+          </MenuItem>
+        )}
+        {table && canRestore && (
+          <MenuItem onClick={() => runMenuAction(onRestore)} sx={{ gap: 1.25, color: 'success.dark' }}>
+            <RiEyeLine size={18} /> {tx('ขายต่อ')}
+          </MenuItem>
+        )}
         {product.can_hide === true && (
           <MenuItem onClick={() => runMenuAction(onHide)} sx={{ gap: 1.25, color: 'warning.dark' }}>
             <RiEyeOffLine size={18} /> {tx('ซ่อนสินค้า')}
@@ -1393,12 +1423,12 @@ function ProductMetricCard({
   color: 'primary' | 'success' | 'warning' | 'error';
 }) {
   return (
-    <Card variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, height: 1 }}>
-      <Stack direction="row" spacing={1.5} alignItems="center">
+    <Card variant="outlined" sx={{ p: { xs: 1.5, sm: 2, md: 2.5 }, height: 1 }}>
+      <Stack direction="row" spacing={{ xs: 1, sm: 1.5 }} alignItems="center">
         <Box
           sx={{
-            width: 44,
-            height: 44,
+            width: { xs: 34, sm: 44 },
+            height: { xs: 34, sm: 44 },
             flexShrink: 0,
             display: 'grid',
             placeItems: 'center',
@@ -1411,7 +1441,7 @@ function ProductMetricCard({
         </Box>
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="h4">{value}</Typography>
-          <Typography variant="caption" color="text.secondary" noWrap>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
             {label}
           </Typography>
         </Box>

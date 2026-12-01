@@ -18,13 +18,14 @@ import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
 import { RiCloseLine, RiErrorWarningLine, RiCheckboxCircleLine } from 'src/components/remix-icon';
 
 import { formatPrice } from '../../shared/api';
@@ -42,6 +43,10 @@ type PaymentDispute = {
 
 export function MarketplacePaymentReviewView() {
   const [sessions, setSessions] = useState<MarketplacePaymentSession[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [total, setTotal] = useState(0);
+  const [reload, setReload] = useState(0);
   const [disputes, setDisputes] = useState<PaymentDispute[]>([]);
   const [loading, setLoading] = useState(true);
   const [reviewing, setReviewing] = useState<ReviewAction | null>(null);
@@ -49,11 +54,17 @@ export function MarketplacePaymentReviewView() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(() => {
+  const load = useCallback((signal: AbortSignal) => {
     setLoading(true);
+    setError('');
+    const params = new URLSearchParams({
+      status: 'payment_review',
+      page: String(page),
+      pageSize: String(pageSize),
+    });
     Promise.all([
-      fetch('/api/marketplace/admin/payments?status=payment_review'),
-      fetch('/api/marketplace/admin/disputes'),
+      fetch(`/api/marketplace/admin/payments?${params}`, { signal, cache: 'no-store' }),
+      fetch('/api/marketplace/admin/disputes', { signal }),
     ])
       .then(async ([paymentsResponse, disputesResponse]) => {
         const [paymentsResult, disputesResult] = await Promise.all([
@@ -62,14 +73,30 @@ export function MarketplacePaymentReviewView() {
         ]);
         if (!paymentsResponse.ok) throw new Error(paymentsResult.message);
         if (!disputesResponse.ok) throw new Error(disputesResult.message);
+        if (signal.aborted) return;
+        setTotal(paymentsResult.pagination.total);
+        const lastPage = Math.max(1, paymentsResult.pagination.totalPages);
+        if (page > lastPage) {
+          setSessions([]);
+          setPage(lastPage);
+          return;
+        }
         setSessions(paymentsResult.paymentSessions);
         setDisputes(disputesResult.disputes);
       })
-      .catch((loadError) => setError(loadError.message))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch((loadError) => {
+        if (!signal.aborted) setError(loadError.message);
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoading(false);
+      });
+  }, [page, pageSize]);
 
-  useEffect(() => load(), [load]);
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
+  }, [load, reload]);
 
   const submit = async () => {
     if (!reviewing) return;
@@ -93,7 +120,7 @@ export function MarketplacePaymentReviewView() {
       if (!response.ok) throw new Error(result.message);
       setReviewing(null);
       setValue('');
-      load();
+      setReload((current) => current + 1);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'ดำเนินการไม่สำเร็จ');
     } finally {
@@ -175,7 +202,7 @@ export function MarketplacePaymentReviewView() {
       )}
       {loading ? (
         <Box sx={{ py: 10, textAlign: 'center' }}>
-          <CircularProgress />
+          <SplashScreen />
         </Box>
       ) : sessions.length ? (
         <Stack spacing={2}>
@@ -248,6 +275,21 @@ export function MarketplacePaymentReviewView() {
         </Card>
       )}
 
+      {!loading && total > 0 && (
+        <TablePaginationCustom
+          count={total}
+          page={Math.min(page, Math.ceil(total / pageSize)) - 1}
+          rowsPerPage={pageSize}
+          rowsPerPageOptions={[10, 20, 50]}
+          labelRowsPerPage="แถวต่อหน้า"
+          labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count}`}
+          onPageChange={(_, nextPage) => setPage(nextPage + 1)}
+          onRowsPerPageChange={(event) => {
+            setPageSize(Number(event.target.value));
+            setPage(1);
+          }}
+        />
+      )}
       <Dialog open={Boolean(reviewing)} onClose={() => setReviewing(null)} fullWidth maxWidth="sm">
         <DialogTitle>
           {reviewing?.action === 'approve' ? 'ยืนยันสลิป' : 'ไม่อนุมัติสลิป'}

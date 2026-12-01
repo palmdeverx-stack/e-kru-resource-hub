@@ -52,3 +52,12 @@ export function isSellerProfileVerified(completion?: number | null) {
 export function isSystemMarketplaceSeller(seller?: SystemSellerInput | null) {
   return seller?.is_system_store === true || seller?.owner_role === 'master_admin';
 }
+
+
+export function getMarketplaceSellerLogo(seller?: (SystemSellerInput & {
+  logo_url?: string | null;
+}) | null) {
+  return isSystemMarketplaceSeller(seller)
+    ? '/logo/logo-single-primary.svg'
+    : seller?.logo_url?.trim() || undefined;
+}

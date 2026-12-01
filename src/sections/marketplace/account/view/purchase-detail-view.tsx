@@ -21,7 +21,6 @@ import DialogTitle from '@mui/material/DialogTitle';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
@@ -29,6 +28,7 @@ import { RouterLink } from 'src/routes/components';
 import { useTranslate } from 'src/locales';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiEyeLine,
   RiBankLine,
@@ -89,11 +89,7 @@ export function MarketplacePurchaseDetailView({ orderId }: Props) {
   }, [orderId]);
 
   if (loading) {
-    return (
-      <Box sx={{ minHeight: 500, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   if (!order) {

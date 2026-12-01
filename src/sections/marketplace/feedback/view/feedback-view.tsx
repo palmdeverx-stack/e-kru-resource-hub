@@ -14,10 +14,10 @@ import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
 import Pagination from '@mui/material/Pagination';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiAddLine,
   RiBugLine,
@@ -252,7 +252,7 @@ export function MarketplaceFeedbackView() {
 
       {loading ? (
         <Box sx={{ py: 8, textAlign: 'center', mt: 3 }}>
-          <CircularProgress />
+          <SplashScreen />
         </Box>
       ) : feedback.length ? (
         <Stack spacing={2} sx={{ mt: 3 }}>
@@ -420,7 +420,7 @@ function AdminFeedbackList({
 
       {loading ? (
         <Box sx={{ py: 8, textAlign: 'center' }}>
-          <CircularProgress />
+          <SplashScreen />
         </Box>
       ) : feedback.length ? (
         <Stack spacing={2} sx={{ mt: 3 }}>

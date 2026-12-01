@@ -19,13 +19,13 @@ import Container from '@mui/material/Container';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import InputAdornment from '@mui/material/InputAdornment';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
 import { useTranslate } from 'src/locales';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiEyeLine,
   RiTimeLine,
@@ -397,7 +397,7 @@ export function MarketplacePurchasesView() {
 
       {loading ? (
         <Box sx={{ py: 10, textAlign: 'center' }}>
-          <CircularProgress />
+          <SplashScreen />
         </Box>
       ) : activeTab === 'items' ? (
         purchasedItems.length ? (

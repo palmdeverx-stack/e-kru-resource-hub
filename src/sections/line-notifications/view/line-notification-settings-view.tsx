@@ -28,6 +28,7 @@ import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
 import { RemixIcon } from 'src/components/remix-icon';
+import { SplashScreen } from 'src/components/loading-screen';
 
 import { MARKETPLACE_MINIMUM_PAID_PRICE_THB } from 'src/sections/marketplace/shared/payment';
 
@@ -215,11 +216,7 @@ function MarketplaceLineNotificationSettings() {
   }, [invitation?.lineUrl]);
 
   if (query.isLoading) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 8, textAlign: 'center' }}>
-        <Typography color="text.secondary">กำลังโหลดการตั้งค่า LINE Marketplace...</Typography>
-      </Container>
-    );
+    return <SplashScreen />;
   }
   if (query.isError || !query.data) {
     return (
@@ -869,11 +866,7 @@ function SchoolLineNotificationSettings() {
   ) => setForm((current) => ({ ...current, [key]: value }));
 
   if (query.isLoading) {
-    return (
-      <Container maxWidth="lg" sx={{ py: 8, textAlign: 'center' }}>
-        <Typography sx={{ color: 'text.secondary' }}>กำลังโหลดการตั้งค่า LINE...</Typography>
-      </Container>
-    );
+    return <SplashScreen />;
   }
   if (query.isError || !query.data) {
     return (

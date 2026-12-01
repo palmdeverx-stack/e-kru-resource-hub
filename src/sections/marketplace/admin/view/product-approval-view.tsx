@@ -19,19 +19,19 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import Container from '@mui/material/Container';
+import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import Autocomplete from '@mui/material/Autocomplete';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import TableContainer from '@mui/material/TableContainer';
-import TablePagination from '@mui/material/TablePagination';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
 import {
   RiEyeLine,
   RiFileLine,
@@ -270,7 +270,7 @@ export function MarketplaceProductApprovalView() {
       <Card variant="outlined">
         <TableContainer>
           <Table sx={{ minWidth: 1280, tableLayout: 'fixed' }}>
-            <TableHead>
+            <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
               <TableRow>
                 <TableCell sx={{ width: '26%' }}>สินค้า</TableCell>
                 <TableCell sx={{ width: '19%' }}>ร้านค้า</TableCell>
@@ -287,7 +287,7 @@ export function MarketplaceProductApprovalView() {
               {loading ? (
                 <TableRow>
                   <TableCell colSpan={7} align="center" sx={{ py: 10 }}>
-                    <CircularProgress size={32} />
+                    <SplashScreen />
                     <Typography color="text.secondary" sx={{ mt: 1 }}>
                       กำลังโหลดรายการสินค้า...
                     </Typography>
@@ -431,13 +431,13 @@ export function MarketplaceProductApprovalView() {
             </TableBody>
           </Table>
         </TableContainer>
-        <TablePagination
+        <TablePaginationCustom
           component="div"
           count={total}
           page={page}
           rowsPerPage={rowsPerPage}
           rowsPerPageOptions={[10, 25, 50]}
-          labelRowsPerPage="แสดงต่อหน้า"
+          labelRowsPerPage="แถวต่อหน้า"
           labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count}`}
           onPageChange={(_, nextPage) => setPage(nextPage)}
           onRowsPerPageChange={(event) => {

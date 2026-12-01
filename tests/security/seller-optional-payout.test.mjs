@@ -48,7 +48,7 @@ test('payout rejects absent or incomplete bank details before creating a transfe
     };
     const source = readFileSync(new URL('../../src/app/api/marketplace/admin/payouts/route.ts', import.meta.url), 'utf8');
     vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
-      exports, require: name => { assert.ok(mocks[name], name); return mocks[name]; },
+      exports, require: name => { if (name === 'src/lib/list-pagination') return {}; assert.ok(mocks[name], name); return mocks[name]; },
     });
     const result = await exports.POST({ json: async () => ({ sellerId: 'seller' }) });
     assert.equal(result.status, 400);

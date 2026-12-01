@@ -6,7 +6,7 @@ import { rejectCrossSiteMutation } from 'src/lib/request-security';
 import { optimizeUploadedImage } from 'src/lib/server-image-optimizer';
 
 import { refreshedImages } from 'src/sections/marketplace/seller/server/product-media';
-import { ownedProduct, ownedSellerId } from 'src/sections/marketplace/seller/server/owned-seller';
+import { ownedProduct, managedProductSeller } from 'src/sections/marketplace/seller/server/owned-seller';
 
 const BUCKET = 'marketplace-product-covers';
 const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -21,10 +21,10 @@ export async function POST(request: Request, { params }: Context) {
   const caller = requireAuthenticated(request);
   if (!caller) return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
 
-  const seller = await ownedSellerId(caller.sub);
+  const { id: productId } = await params;
+  const seller = await managedProductSeller(caller, productId);
   if (!seller) return NextResponse.json({ message: 'ไม่พบร้านค้า' }, { status: 404 });
 
-  const { id: productId } = await params;
   const product = await ownedProduct(productId, seller.id);
   if (!product) return NextResponse.json({ message: 'ไม่พบสินค้า' }, { status: 404 });
 

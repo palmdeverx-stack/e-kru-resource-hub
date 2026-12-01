@@ -18,6 +18,7 @@ const AREA_ROLES: Array<{ prefix: string; roles: AppRole[] }> = [
   { prefix: '/dashboard/master', roles: ['master_admin'] },
   { prefix: '/dashboard/seller-approvals', roles: ['master_admin', 'marketplace_admin'] },
   { prefix: '/dashboard/product-approvals', roles: ['master_admin'] },
+  { prefix: paths.marketplace.officialStores, roles: ['master_admin'] },
   { prefix: paths.marketplace.adminOrders, roles: ['master_admin'] },
   { prefix: '/dashboard/payment-reviews', roles: ['master_admin'] },
   { prefix: '/dashboard/receipts', roles: ['master_admin'] },
@@ -131,6 +132,21 @@ export async function proxy(request: NextRequest) {
   // LINE linking requires an authenticated user to visit this page.
   if (isAuthPage && caller && request.nextUrl.pathname !== '/auth/line') {
     return noIndex(NextResponse.redirect(new URL(homeForRole(), request.url)));
+  }
+
+  if (caller?.role === 'master_admin') {
+    const pathname = request.nextUrl.pathname.replace(/\/$/, '');
+    const marketplace = paths.marketplace;
+    const officialRoutes = new Map([
+      [marketplace.seller, marketplace.officialStores],
+      [marketplace.sellerProfile, marketplace.officialStores],
+      [marketplace.sellerProfileEdit, marketplace.officialStoreProfileEdit],
+      [marketplace.productNew, marketplace.officialStoreProductNew],
+    ]);
+    const officialRoute = officialRoutes.get(pathname);
+    if (officialRoute) {
+      return noIndex(NextResponse.redirect(new URL(officialRoute, request.url)));
+    }
   }
 
   if (caller?.accessScope === 'marketplace_only') {

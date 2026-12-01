@@ -17,6 +17,7 @@ import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
+import Tooltip from '@mui/material/Tooltip';
 import Accordion from '@mui/material/Accordion';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
@@ -26,7 +27,6 @@ import InputAdornment from '@mui/material/InputAdornment';
 import LinearProgress from '@mui/material/LinearProgress';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
@@ -36,6 +36,7 @@ import { apiFetch as fetch } from 'src/lib/api-fetch';
 
 import { toast } from 'src/components/snackbar';
 import { Field } from 'src/components/hook-form';
+import { SplashScreen } from 'src/components/loading-screen';
 import { useSettingsContext } from 'src/components/settings';
 import {
   RiEyeLine,
@@ -319,6 +320,7 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
   const targetSellerId = mode === 'edit' ? searchParams.get('sellerId') : null;
   const { user } = useAuthContext();
   const isSystemStore = user?.role === 'master_admin' || user?.role === 'marketplace_admin';
+  const sellerHome = user?.role === 'master_admin' ? paths.marketplace.officialStores : paths.marketplace.seller;
   const [seller, setSeller] = useState<MarketplaceSeller | null>(null);
   const managedSellerId =
     targetSellerId ||
@@ -569,7 +571,7 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
       }
       const result = await save('submit', 5);
       if (result) {
-        router.push('/dashboard/seller');
+        router.push(sellerHome);
         router.refresh();
       }
     },
@@ -579,11 +581,7 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
   );
 
   if (loading) {
-    return (
-      <Box sx={{ minHeight: 500, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   const fixedActionsSx = {
@@ -612,24 +610,39 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
     '& .MuiButton-root': { minHeight: 44 },
   } as const;
 
-  const backToSeller =
-    mode === 'edit' ? (
+  const isOfficialStoreEdit = mode === 'edit' && sellerHome === paths.marketplace.officialStores;
+  const backToSeller = isOfficialStoreEdit ? (
+    <Tooltip title="กลับไปร้านค้าทางการ">
+      <Box component="span" sx={{ display: 'inline-flex', flexShrink: 0 }}>
+        <IconButton
+          component={RouterLink}
+          href={sellerHome}
+          aria-label="กลับไปร้านค้าทางการ"
+          color="inherit"
+          disabled={saving || Boolean(uploading)}
+          sx={{ width: 44, height: 44 }}
+        >
+          <RiArrowLeftLine size={22} />
+        </IconButton>
+      </Box>
+    </Tooltip>
+  ) : mode === 'edit' ? (
       <Button
         component={RouterLink}
-        href={targetSellerId ? paths.marketplace.store(targetSellerId) : paths.marketplace.seller}
+        href={sellerHome}
         color="inherit"
         startIcon={<RiArrowLeftLine />}
         disabled={saving || Boolean(uploading)}
         sx={{ mb: 2, minHeight: 44 }}
       >
-        {targetSellerId ? 'กลับไปหน้าร้าน' : 'กลับไปภาพรวมร้านค้า'}
+        กลับไปภาพรวมร้านค้า
       </Button>
     ) : null;
 
-  if (isSystemStore && targetSellerId && !seller) {
+  if (isSystemStore && mode === 'edit' && !seller) {
     return (
       <Container maxWidth={false} sx={{ py: 3 }}>
-        {backToSeller}
+        <Box sx={{ mb: 2 }}>{backToSeller}</Box>
         <Alert severity="error">{error || 'ไม่พบร้านทางการที่มีสิทธิ์แก้ไข'}</Alert>
       </Container>
     );
@@ -638,7 +651,7 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
   if (isSystemStore) {
     return (
       <Container maxWidth={false} sx={{ pt: { xs: 3, md: 4 }, pb: 14 }}>
-        {backToSeller}
+        {!isOfficialStoreEdit && backToSeller}
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           alignItems={{ xs: 'flex-start', sm: 'center' }}
@@ -647,6 +660,7 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
           sx={{ mb: 3 }}
         >
           <Stack direction="row" spacing={2} alignItems="center">
+            {isOfficialStoreEdit && backToSeller}
             <Avatar
               src={defaultStoreLogoPreviewUrl || undefined}
               variant="rounded"
@@ -656,7 +670,7 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
             </Avatar>
             <Box>
               <Typography component="h1" variant="h3">
-                ข้อมูลร้านค้าทางการ
+                {mode === 'edit' ? 'แก้ไขร้านค้าทางการ' : 'ข้อมูลร้านค้าทางการ'}
               </Typography>
               <Typography color="text.secondary" sx={{ mt: 0.5 }}>
                 จัดการข้อมูลแบรนด์ บัญชีรับเงิน และข้อมูลสำหรับออกใบเสร็จ

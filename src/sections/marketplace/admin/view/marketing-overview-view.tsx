@@ -28,6 +28,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
 import { Chart, useChart } from 'src/components/chart';
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiEyeLine,
   RiUserLine,
@@ -294,6 +295,7 @@ export function MarketplaceMarketingOverviewView() {
 
   return (
     <Container maxWidth={false} sx={{ py: { xs: 3, md: 4 } }}>
+      {loading && <SplashScreen />}
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
         <Box>
           <Stack direction="row" alignItems="center" spacing={1.25}>
@@ -461,7 +463,7 @@ export function MarketplaceMarketingOverviewView() {
             </Box>
             <TableContainer>
               <Table>
-                <TableHead>
+                <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
                   <TableRow>
                     <TableCell>สินค้า</TableCell>
                     <TableCell align="right">ยอดดู</TableCell>
@@ -506,7 +508,7 @@ export function MarketplaceMarketingOverviewView() {
             </Box>
             <TableContainer>
               <Table>
-                <TableHead>
+                <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
                   <TableRow>
                     <TableCell>ร้านค้า</TableCell>
                     <TableCell align="right">ออเดอร์</TableCell>

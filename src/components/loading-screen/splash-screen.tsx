@@ -31,7 +31,7 @@ export function SplashScreen({ portal = true, slots, slotProps, sx, ...other }: 
   return (
     <PortalWrapper>
       <LoadingWrapper {...slotProps?.wrapper}>
-        <LoadingContent sx={sx} {...other}>
+        <LoadingContent role="status" aria-label="กำลังโหลด" sx={sx} {...other}>
           {slots?.logo ?? (
             <AnimateLogoZoom
               logo={<MarketplaceBrand compact disabled width={72} height={72} />}

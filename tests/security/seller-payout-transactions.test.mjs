@@ -72,6 +72,7 @@ function setup({
     'next/server': {
       NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) },
     },
+    'src/lib/list-pagination': load('src/lib/list-pagination.ts', {}),
     'src/lib/supabase-admin': { supabaseAdmin: db },
     'src/lib/auth-token': {
       requireRole: () => (authorized ? { sub: 'admin' } : null),

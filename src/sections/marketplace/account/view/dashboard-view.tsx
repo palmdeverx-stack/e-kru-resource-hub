@@ -2,6 +2,8 @@
 
 import dynamic from 'next/dynamic';
 
+import { SplashScreen } from 'src/components/loading-screen';
+
 import { useAuthContext } from 'src/auth/hooks';
 
 const MarketplaceDashboardOverviewView = dynamic(() =>
@@ -16,7 +18,7 @@ const MarketplaceAdminOverviewView = dynamic(() =>
 export function MarketplaceDashboardView() {
   const { user, loading } = useAuthContext();
 
-  if (loading) return null;
+  if (loading) return <SplashScreen />;
   if (user?.role === 'master_admin') {
     return <MarketplaceAdminOverviewView />;
   }

@@ -464,6 +464,8 @@
     "contact": "Unable to load contact information"
   },
   "documentCreation": {
+    "browseTitle": "E-KRU document templates",
+    "browseDescription": "Choose a document template, then edit and save your own document in E-KRU.",
     "title": "Create documents for free",
     "description": "Choose a template, such as a memo, then edit and save it as your own document in E-KRU.",
     "action": "Browse document templates",
@@ -1139,6 +1141,7 @@
     "seller": {
       "defaultBio": "A quality teaching resource store reviewed by E-KRU Marketplace.",
       "viewProfile": "View store profile",
+      "viewOfficialProducts": "View official products",
       "moreFrom": "More products from",
       "thisStore": "this store",
       "viewAll": "View all products",

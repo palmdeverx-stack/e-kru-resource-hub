@@ -42,6 +42,7 @@ function financeRoute({ authorized = true, failTable } = {}) {
   const mocks = {
     'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
     'src/lib/supabase-admin': { supabaseAdmin: database },
+    'src/sections/marketplace/seller/server/system-seller': { getEkruSystemSeller: async () => ({ data: { id: 'seller' } }) },
     'src/lib/auth-token': { requireAuthenticated: () => authorized ? { sub: 'user', role: 'marketplace_user' } : null },
     'src/lib/financial-data-cipher': { revealPayoutSnapshot: value => value },
     'src/sections/marketplace/admin/server/finance': { getFinanceSettings: async () => ({ payout_day: 5, commission_rate: 10 }) },
@@ -97,7 +98,10 @@ test(`opening a ${status} system store does not provision or write the seller ag
     'src/lib/request-security': {},
     'src/lib/financial-data-cipher': { revealPayoutAccount: value => value },
     'src/sections/marketplace/shared/thai-banks': {},
-    'src/sections/marketplace/seller/server/system-seller': { provisionEkruSystemSeller: () => assert.fail('active store should not be written again') },
+    'src/sections/marketplace/seller/server/system-seller': {
+      getEkruSystemSeller: async () => ({ data: seller, error: null }),
+      provisionEkruSystemSeller: () => assert.fail('existing store should not be written again'),
+    },
     'src/sections/marketplace/admin/server/line-notifications': {},
   };
   const source = readFileSync(new URL('../../src/app/api/marketplace/seller/route.ts', import.meta.url), 'utf8');

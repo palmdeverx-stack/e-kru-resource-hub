@@ -11,9 +11,10 @@ import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
+
+import { SplashScreen } from 'src/components/loading-screen';
 
 type Settings = {
   isEnabled: boolean;
@@ -74,7 +75,7 @@ export function MarketplaceReferralSettingsView() {
     }
   };
 
-  if (loading) return <CircularProgress sx={{ m: 6 }} />;
+  if (loading) return <SplashScreen />;
 
   return (
     <Container maxWidth={false} sx={{ py: { xs: 3 } }}>

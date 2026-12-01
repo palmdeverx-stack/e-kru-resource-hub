@@ -18,7 +18,6 @@ import Container from '@mui/material/Container';
 import { useTheme } from '@mui/material/styles';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 import ClickAwayListener from '@mui/material/ClickAwayListener';
 
 import { paths } from 'src/routes/paths';
@@ -28,6 +27,7 @@ import { useTranslate } from 'src/locales';
 import { brandColors } from 'src/theme/brand-colors';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiStore2Line,
   RiArrowLeftLine,
@@ -41,8 +41,8 @@ import { useAuthContext } from 'src/auth/hooks';
 import { hasAnalyticsConsent } from '../../legal/cookie-consent';
 import { MarketplaceProductCard } from '../../shared/product-card';
 import { MarketplaceSellerBadges } from '../../shared/seller-badges';
-import { isSystemMarketplaceSeller } from '../../shared/seller-completion';
 import { MarketplaceProductDetailDialog } from '../../catalog/components/product-detail-dialog';
+import { getMarketplaceSellerLogo, isSystemMarketplaceSeller } from '../../shared/seller-completion';
 
 type Props = {
   slug: string;
@@ -118,11 +118,7 @@ export function MarketplaceStorefrontView({ slug, dashboardMode = false }: Props
   }
 
   if (!seller) {
-    return (
-      <Box sx={{ minHeight: 500, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   const numberLocale = currentLang.numberFormat.code;
@@ -226,7 +222,7 @@ export function MarketplaceStorefrontView({ slug, dashboardMode = false }: Props
                 }}
               >
                 <Avatar
-                  src={seller.logo_url ?? undefined}
+                  src={getMarketplaceSellerLogo(seller)}
                   alt={storeName}
                   sx={{
                     width: { xs: 72, md: 88 },
@@ -237,6 +233,10 @@ export function MarketplaceStorefrontView({ slug, dashboardMode = false }: Props
                     borderColor: 'background.paper',
                     boxShadow: 2,
                     flexShrink: 0,
+                    ...(isSystemMarketplaceSeller(seller) && {
+                      bgcolor: 'background.paper',
+                      '& .MuiAvatar-img': { objectFit: 'contain' },
+                    }),
                   }}
                 >
                   <RiStore2Line size={38} />
@@ -292,7 +292,7 @@ export function MarketplaceStorefrontView({ slug, dashboardMode = false }: Props
                   {user?.role === 'master_admin' && isSystemMarketplaceSeller(seller) && (
                     <Button
                       component={RouterLink}
-                      href={`${paths.marketplace.sellerProfileEdit}?sellerId=${encodeURIComponent(seller.id)}`}
+                      href={paths.marketplace.officialStoreProfileEdit}
                       variant="outlined"
                       sx={{ mt: 2, alignSelf: 'flex-start' }}
                     >

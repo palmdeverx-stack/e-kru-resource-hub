@@ -22,7 +22,6 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import LinearProgress from '@mui/material/LinearProgress';
-import CircularProgress from '@mui/material/CircularProgress';
 import FormControlLabel from '@mui/material/FormControlLabel';
 
 import { paths } from 'src/routes/paths';
@@ -31,6 +30,7 @@ import { RouterLink } from 'src/routes/components';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiCloseLine,
   RiTimerLine,
@@ -334,11 +334,7 @@ export function MarketplaceSellerLineSettingsView() {
   };
 
   if (loading) {
-    return (
-      <Container maxWidth="xl" sx={{ py: 8, textAlign: 'center' }}>
-        <CircularProgress />
-      </Container>
-    );
+    return <SplashScreen />;
   }
 
   if (purchaseRequired) {

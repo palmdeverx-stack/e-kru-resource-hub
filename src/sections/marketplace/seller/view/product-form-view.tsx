@@ -30,6 +30,7 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import Divider from '@mui/material/Divider';
+import Tooltip from '@mui/material/Tooltip';
 import Checkbox from '@mui/material/Checkbox';
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
@@ -53,6 +54,7 @@ import { SCHOOL_FEATURES } from 'src/lib/school-subscription-config';
 
 import { Upload } from 'src/components/upload';
 import { Editor } from 'src/components/editor';
+import { SplashScreen } from 'src/components/loading-screen';
 import { editorClasses } from 'src/components/editor/classes';
 import {
   RemixIcon,
@@ -63,6 +65,7 @@ import {
   RiImageAddLine,
   RiFileList3Line,
   RiPriceTag3Line,
+  RiArrowLeftLine,
   RiInformationLine,
   RiCheckboxCircleLine,
   RiCheckboxBlankCircleLine,
@@ -80,10 +83,14 @@ import { MAX_PURCHASE_BENEFITS_HTML_LENGTH } from '../../shared/purchase-benefit
 import {
   initialProductForm,
   ProductDraftSchema,
-  isValidExternalUrl,
   type ProductFormValues,
   ProductSubmissionSchema,
 } from './product-form-schema';
+import {
+  isValidExternalUrl,
+  LINK_DELIVERY_MEDIA_TYPE_CODE,
+  DOCUMENT_UNLOCK_MEDIA_TYPE_CODE,
+} from '../../shared/product-delivery-links';
 import {
   type ProductSubmissionAcceptance,
   initialProductSubmissionAcceptance,
@@ -144,6 +151,7 @@ const MAX_PURCHASE_BENEFITS = 10;
 
 type Props = {
   productId?: string;
+  officialSellerId?: string;
 };
 
 type PendingProductFile = {
@@ -163,10 +171,25 @@ function plainTextLength(html: string) {
     .trim().length;
 }
 
-export function MarketplaceProductFormView({ productId: initialProductId }: Props = {}) {
+export function MarketplaceProductFormView({
+  productId: initialProductId,
+  officialSellerId,
+}: Props = {}) {
   const router = useRouter();
+  const officialSellerQuery = officialSellerId
+    ? `?sellerId=${encodeURIComponent(officialSellerId)}`
+    : '';
+  const productEditHref = (id: string) => `${paths.marketplace.productEdit(id)}${officialSellerQuery}`;
   const { currentLang } = useTranslate();
   const { user } = useAuthContext();
+  const sellerReturnHref =
+    user?.role === 'master_admin' || officialSellerId
+      ? paths.marketplace.officialStores
+      : paths.marketplace.seller;
+  const sellerReturnLabel =
+    sellerReturnHref === paths.marketplace.officialStores
+      ? 'กลับไปร้านค้าทางการ'
+      : 'กลับไปร้านค้าของฉัน';
   const [productId, setProductId] = useState(initialProductId);
   const [initializing, setInitializing] = useState(Boolean(initialProductId));
   const [saveAction, setSaveAction] = useState<'draft' | 'submit' | null>(null);
@@ -215,6 +238,9 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
   const [submissionTerms, setSubmissionTerms] = useState<MarketplaceLegalDocument | null>(null);
   const [submissionTermsLoading, setSubmissionTermsLoading] = useState(true);
   const [submissionTermsError, setSubmissionTermsError] = useState('');
+  const [canSelectDocumentUnlock, setCanSelectDocumentUnlock] = useState(false);
+  const [documentTemplates, setDocumentTemplates] = useState<{ slug: string; name: string }[]>([]);
+  const [documentTemplatesError, setDocumentTemplatesError] = useState('');
   const [mediaTypes, setMediaTypes] = useState<MarketplaceMediaType[]>([]);
   const [saleTypes, setSaleTypes] = useState<MarketplaceSaleType[]>([]);
   const [subjectOptions, setSubjectOptions] = useState<MarketplaceSubjectOption[]>([]);
@@ -367,6 +393,7 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
     (product: MarketplaceProduct) => {
       reset({
         productKind: product.resource_type === 'feature_unlock' ? 'license' : 'resource',
+        documentTemplateSlug: product.document_template_slug ?? '',
         title: product.title ?? '',
         titleEn: product.title_en ?? '',
         shortDescription: product.short_description ?? '',
@@ -448,6 +475,29 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
   const compatibleSubscriptionPlans = subscriptionPlans.filter(
     (plan) => plan.plan_scope === (form.licenseScope === 'individual' ? 'individual' : 'school')
   );
+  const isLinkDelivery = selectedMediaType?.code === LINK_DELIVERY_MEDIA_TYPE_CODE;
+  const isDocumentUnlock = selectedMediaType?.code === DOCUMENT_UNLOCK_MEDIA_TYPE_CODE;
+  useEffect(() => {
+    setCanSelectDocumentUnlock(false);
+    setDocumentTemplates([]);
+    if (user?.role !== 'master_admin') return undefined;
+    const controller = new AbortController();
+    setDocumentTemplatesError('');
+    fetch(`/api/marketplace/seller/document-templates${officialSellerQuery}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('โหลดแม่แบบเอกสารไม่สำเร็จ');
+        const result = (await response.json()) as { items: { slug: string; name: string }[] };
+        if (!controller.signal.aborted) {
+          setDocumentTemplates(result.items);
+          setCanSelectDocumentUnlock(true);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setDocumentTemplatesError('โหลดแม่แบบเอกสารไม่สำเร็จ');
+      });
+    return () => controller.abort();
+  }, [officialSellerQuery, user?.id, user?.role]);
+  const skipsFileUpload = isLinkDelivery || isDocumentUnlock;
   const isFileOptional =
     selectedMediaType?.delivery_mode === 'service' ||
     selectedMediaType?.delivery_mode === 'physical' ||
@@ -455,6 +505,7 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
   const visibleMediaTypes = mediaTypes.filter(
     (item) =>
       item.delivery_mode !== 'feature_unlock' &&
+      (item.code !== DOCUMENT_UNLOCK_MEDIA_TYPE_CODE || canSelectDocumentUnlock) &&
       (shippingEnabled ||
         (user?.role === 'master_admin' && officialShippingEnabled) ||
         item.delivery_mode !== 'physical')
@@ -535,7 +586,7 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
       label: 'เพิ่มภาพปกสินค้า',
       completed: Boolean(pendingCover || coverImage),
     },
-    ...(!isLicenseProduct
+    ...(!isLicenseProduct && !skipsFileUpload
       ? [
           {
             label: `ไฟล์จริงอย่างน้อย 1 ไฟล์ (${realFileCount}/5)`,
@@ -618,11 +669,25 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
           },
         ]
       : []),
-    ...(form.externalLinks.length
+    ...(isDocumentUnlock
+      ? [
+          ...(canSelectDocumentUnlock
+            ? []
+            : [{ label: 'เฉพาะร้านค้าทางการเท่านั้นที่ขายแม่แบบเอกสารได้', completed: false }]),
+          { label: 'เลือกแม่แบบเอกสารสำหรับปลดล็อก', completed: Boolean(form.documentTemplateSlug) },
+          {
+            label: 'เลือกจำหน่ายแบบมีค่าใช้จ่าย',
+            completed: selectedSaleType?.pricing_mode === 'paid',
+          },
+        ]
+      : []),
+    ...(isLinkDelivery || form.externalLinks.length
       ? [
           {
-            label: 'กรอกชื่อและ URL ของลิงก์ส่งมอบให้ถูกต้อง',
-            completed: form.externalLinks.every(
+            label: isLinkDelivery
+              ? 'เพิ่มลิงก์ส่งมอบที่ถูกต้องอย่างน้อย 1 ลิงก์'
+              : 'กรอกชื่อและ URL ของลิงก์ส่งมอบให้ถูกต้อง',
+            completed: form.externalLinks.length > 0 && form.externalLinks.every(
               (link) =>
                 link.label.trim().length > 0 &&
                 link.label.trim().length <= 80 &&
@@ -656,6 +721,7 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
     gradeLevelIds: form.gradeLevelIds,
     tagIds: form.tagIds,
     ...(form.mediaTypeId && { mediaTypeId: form.mediaTypeId }),
+    ...(isDocumentUnlock && { documentTemplateSlug: form.documentTemplateSlug || null }),
     ...(form.saleTypeId && { saleTypeId: form.saleTypeId }),
     price: Number(form.price) || 0,
     listPrice: form.listPrice === '' ? null : Number(form.listPrice),
@@ -712,6 +778,7 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
       throw new Error('กรุณากรอกชื่อสินค้าอย่างน้อย 3 ตัวอักษรก่อนอัปโหลด');
     }
     const { product } = await createProduct({
+      ...(officialSellerId && { officialSellerId }),
       title: form.title.trim(),
       titleEn: form.titleEn.trim() || undefined,
       shortDescription: form.shortDescription.trim() || undefined,
@@ -793,7 +860,7 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
         });
       }
 
-      for (const pendingFile of pendingProductFiles) {
+      for (const pendingFile of skipsFileUpload ? [] : pendingProductFiles) {
         const uploaded = await uploadProductFiles(id, [pendingFile.file], pendingFile.isPreview);
         updatedFiles = uploaded.files;
         setFiles(updatedFiles);
@@ -883,11 +950,11 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
         : await getManagedProduct(id);
       hydrate(product);
       if (submit) {
-        router.push('/dashboard/seller');
+        router.push(sellerReturnHref);
         return true;
       }
       setMessage('บันทึกฉบับร่างเรียบร้อยแล้ว');
-      router.replace(`/dashboard/seller/products/${id}/edit`);
+      router.replace(productEditHref(id));
       return true;
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'บันทึกสินค้าไม่สำเร็จ');
@@ -1154,87 +1221,91 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
           {isPreviewGroup ? '04.2 ไฟล์ตัวอย่าง — ดูได้ก่อนซื้อ' : '05.1 ไฟล์จริง — ได้รับหลังซื้อ'}
         </Typography>
       </Stack>
-      <Typography variant="body2" color="text.secondary">
-        PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, ZIP หรือรูปภาพ ไม่เกิน 10 MB ต่อไฟล์
-      </Typography>
-      <Typography variant="caption" color="text.secondary">
-        {isPreviewGroup ? 'ไฟล์ตัวอย่างสูงสุด 1 ไฟล์' : 'ไฟล์จริงอย่างน้อย 1 ไฟล์ สูงสุด 5 ไฟล์'}{' '}
-        ต่อสินค้า
-      </Typography>
-      <Alert severity={isPreviewGroup ? 'warning' : 'info'} variant="outlined">
-        {isPreviewGroup
-          ? 'ทุกคนดูหรือดาวน์โหลดไฟล์ในกล่องนี้ได้ทั้งไฟล์ก่อนซื้อ เมื่อสินค้าเผยแพร่แล้ว หากต้องการโชว์บางหน้า ให้แนบไฟล์ตัวอย่างที่ตัดไว้แยกต่างหาก'
-          : 'แนบไฟล์ฉบับเต็มที่ขายจริง ลูกค้าเข้าถึงได้หลังซื้อ ไฟล์ในกล่องนี้ไม่เปิดเป็นตัวอย่างก่อนซื้อ'}
-      </Alert>
-      <Upload
-        multiple
-        value={[]}
-        accept={PRODUCT_FILE_ACCEPT}
-        maxSize={isPreviewGroup ? MAX_PREVIEW_FILE_SIZE : MAX_PRODUCT_FILE_SIZE}
-        loading={filesUploading}
-        disabled={filesUploading}
-        onDrop={(dropped) => handleFileDrop(dropped, isPreviewGroup)}
-        sx={{ height: 170 }}
-      />
-      {!!pendingProductFiles.filter((item) => item.isPreview === isPreviewGroup).length && (
-        <Alert severity="info" variant="outlined">
-          ไฟล์ใหม่ {pendingProductFiles.filter((item) => item.isPreview === isPreviewGroup).length}{' '}
-          ไฟล์ยังไม่ได้อัปโหลดเข้าระบบ สามารถตรวจสอบไฟล์ได้ก่อน แล้วกดบันทึกเพื่อยืนยันการอัปโหลด
-        </Alert>
-      )}
-      {!!pendingProductFiles.filter((item) => item.isPreview === isPreviewGroup).length && (
-        <Stack spacing={1}>
-          <Typography variant="subtitle2">ไฟล์ใหม่ (รอบันทึก)</Typography>
-          {pendingProductFiles
-            .filter((item) => item.isPreview === isPreviewGroup)
-            .map((item) => (
-              <Stack
-                key={item.key}
-                direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ xs: 'stretch', sm: 'center' }}
-                spacing={1.25}
-                sx={{
-                  p: 1.5,
-                  border: '1px solid',
-                  borderColor: 'primary.light',
-                  borderRadius: 1.5,
-                  bgcolor: 'primary.lighter',
-                }}
-              >
-                <RemixIcon icon="solar:file-text-bold-duotone" width={22} />
-                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                  <Typography variant="body2" noWrap>
-                    {item.file.name}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {(item.file.size / 1024 / 1024).toLocaleString('th-TH', {
-                      maximumFractionDigits: 2,
-                    })}{' '}
-                    MB · ยังไม่ได้อัปโหลด
-                  </Typography>
-                </Box>
-                <Button
-                  size="small"
-                  color="inherit"
-                  variant="outlined"
-                  startIcon={<RiEyeLine />}
-                  onClick={() => openPendingFile(item.file)}
-                >
-                  ดูไฟล์
-                </Button>
-                <Chip
-                  size="small"
-                  label={item.isPreview ? 'ย้ายไปไฟล์จริงหลังซื้อ' : 'ย้ายไปตัวอย่างก่อนซื้อ'}
-                  color={item.isPreview ? 'primary' : 'default'}
-                  onClick={() => handlePendingFilePreview(item.key, !item.isPreview)}
-                  sx={{ cursor: 'pointer' }}
-                />
-                <IconButton size="small" onClick={() => handlePendingFileDelete(item.key)}>
-                  <RemixIcon icon="mingcute:close-line" width={16} />
-                </IconButton>
-              </Stack>
-            ))}
-        </Stack>
+      {!skipsFileUpload && (
+        <>
+          <Typography variant="body2" color="text.secondary">
+            PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, ZIP หรือรูปภาพ ไม่เกิน 10 MB ต่อไฟล์
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {isPreviewGroup ? 'ไฟล์ตัวอย่างสูงสุด 1 ไฟล์' : 'ไฟล์จริงอย่างน้อย 1 ไฟล์ สูงสุด 5 ไฟล์'}{' '}
+            ต่อสินค้า
+          </Typography>
+          <Alert severity={isPreviewGroup ? 'warning' : 'info'} variant="outlined">
+            {isPreviewGroup
+              ? 'ทุกคนดูหรือดาวน์โหลดไฟล์ในกล่องนี้ได้ทั้งไฟล์ก่อนซื้อ เมื่อสินค้าเผยแพร่แล้ว หากต้องการโชว์บางหน้า ให้แนบไฟล์ตัวอย่างที่ตัดไว้แยกต่างหาก'
+              : 'แนบไฟล์ฉบับเต็มที่ขายจริง ลูกค้าเข้าถึงได้หลังซื้อ ไฟล์ในกล่องนี้ไม่เปิดเป็นตัวอย่างก่อนซื้อ'}
+          </Alert>
+          <Upload
+            multiple
+            value={[]}
+            accept={PRODUCT_FILE_ACCEPT}
+            maxSize={isPreviewGroup ? MAX_PREVIEW_FILE_SIZE : MAX_PRODUCT_FILE_SIZE}
+            loading={filesUploading}
+            disabled={filesUploading}
+            onDrop={(dropped) => handleFileDrop(dropped, isPreviewGroup)}
+            sx={{ height: 170 }}
+          />
+          {!!pendingProductFiles.filter((item) => item.isPreview === isPreviewGroup).length && (
+            <Alert severity="info" variant="outlined">
+              ไฟล์ใหม่ {pendingProductFiles.filter((item) => item.isPreview === isPreviewGroup).length}{' '}
+              ไฟล์ยังไม่ได้อัปโหลดเข้าระบบ สามารถตรวจสอบไฟล์ได้ก่อน แล้วกดบันทึกเพื่อยืนยันการอัปโหลด
+            </Alert>
+          )}
+          {!!pendingProductFiles.filter((item) => item.isPreview === isPreviewGroup).length && (
+            <Stack spacing={1}>
+              <Typography variant="subtitle2">ไฟล์ใหม่ (รอบันทึก)</Typography>
+              {pendingProductFiles
+                .filter((item) => item.isPreview === isPreviewGroup)
+                .map((item) => (
+                  <Stack
+                    key={item.key}
+                    direction={{ xs: 'column', sm: 'row' }}
+                    alignItems={{ xs: 'stretch', sm: 'center' }}
+                    spacing={1.25}
+                    sx={{
+                      p: 1.5,
+                      border: '1px solid',
+                      borderColor: 'primary.light',
+                      borderRadius: 1.5,
+                      bgcolor: 'primary.lighter',
+                    }}
+                  >
+                    <RemixIcon icon="solar:file-text-bold-duotone" width={22} />
+                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                      <Typography variant="body2" noWrap>
+                        {item.file.name}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {(item.file.size / 1024 / 1024).toLocaleString('th-TH', {
+                          maximumFractionDigits: 2,
+                        })}{' '}
+                        MB · ยังไม่ได้อัปโหลด
+                      </Typography>
+                    </Box>
+                    <Button
+                      size="small"
+                      color="inherit"
+                      variant="outlined"
+                      startIcon={<RiEyeLine />}
+                      onClick={() => openPendingFile(item.file)}
+                    >
+                      ดูไฟล์
+                    </Button>
+                    <Chip
+                      size="small"
+                      label={item.isPreview ? 'ย้ายไปไฟล์จริงหลังซื้อ' : 'ย้ายไปตัวอย่างก่อนซื้อ'}
+                      color={item.isPreview ? 'primary' : 'default'}
+                      onClick={() => handlePendingFilePreview(item.key, !item.isPreview)}
+                      sx={{ cursor: 'pointer' }}
+                    />
+                    <IconButton size="small" onClick={() => handlePendingFileDelete(item.key)}>
+                      <RemixIcon icon="mingcute:close-line" width={16} />
+                    </IconButton>
+                  </Stack>
+                ))}
+            </Stack>
+          )}
+        </>
       )}
       {!!visibleFiles.filter(
         (file) => (pendingFilePreview[file.id] ?? file.is_preview) === isPreviewGroup
@@ -1309,22 +1380,23 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
   );
 
   if (initializing) {
-    return (
-      <Box sx={{ minHeight: 500, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   return (
     <Container maxWidth={false} sx={{ py: { xs: 3 } }}>
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        alignItems={{ sm: 'center' }}
-        justifyContent="space-between"
-        spacing={2}
-        sx={{ mb: 4 }}
-      >
+      <Stack direction="row" alignItems="flex-start" spacing={1.5} sx={{ mb: 4 }}>
+        <Tooltip title={sellerReturnLabel}>
+          <IconButton
+            component={RouterLink}
+            href={sellerReturnHref}
+            aria-label={sellerReturnLabel}
+            color="inherit"
+            sx={{ width: 44, height: 44, flexShrink: 0 }}
+          >
+            <RiArrowLeftLine size={22} />
+          </IconButton>
+        </Tooltip>
         <Box>
           <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
             <Typography component="h1" variant="h3">
@@ -1341,9 +1413,6 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
             เริ่มจากข้อมูลหน้าขาย แล้วเพิ่มของที่ลูกค้าจะได้รับหลังซื้อ บันทึกฉบับร่างได้ตลอด
           </Typography>
         </Box>
-        <Button color="inherit" onClick={() => router.push('/dashboard/seller')}>
-          กลับไปร้านค้าของฉัน
-        </Button>
       </Stack>
 
       <Grid container spacing={2} sx={{ mb: 3 }}>
@@ -1890,6 +1959,32 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
                         ? 'สินค้า License จะสร้างสิทธิ์ให้โรงเรียนหลังชำระเงินสำเร็จ และหมดอายุตามจำนวนวันที่กำหนด'
                         : 'ยังไม่มีประเภทสื่อ License ที่เปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ'}
                     </Alert>
+                  </Grid>
+                )}
+                {isDocumentUnlock && canSelectDocumentUnlock && (
+                  <Grid size={12}>
+                    <TextField
+                      fullWidth
+                      required
+                      select
+                      label="แม่แบบเอกสารใน E-KRU"
+                      value={form.documentTemplateSlug}
+                      disabled={['published', 'archived'].includes(productStatus)}
+                      error={Boolean(documentTemplatesError)}
+                      helperText={documentTemplatesError || 'ผู้ซื้อจะใช้แม่แบบนี้สร้างเอกสารได้หลังชำระเงิน'}
+                      onChange={(event) =>
+                        setForm((current) => ({ ...current, documentTemplateSlug: event.target.value }))
+                      }
+                    >
+                      <MenuItem value="">เลือกแม่แบบเอกสาร</MenuItem>
+                      {form.documentTemplateSlug &&
+                        !documentTemplates.some(({ slug }) => slug === form.documentTemplateSlug) && (
+                          <MenuItem value={form.documentTemplateSlug}>{form.documentTemplateSlug}</MenuItem>
+                        )}
+                      {documentTemplates.map(({ slug, name }) => (
+                        <MenuItem key={slug} value={slug}>{name || slug}</MenuItem>
+                      ))}
+                    </TextField>
                   </Grid>
                 )}
                 {isPhysicalProduct && (
@@ -2524,7 +2619,7 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
                     </Grid>
                   )}
                 </Stack>
-                {!isLicenseProduct && renderFileUploadGroup(true)}
+                {!isLicenseProduct && (!skipsFileUpload || sampleFiles.length > 0) && renderFileUploadGroup(true)}
               </Stack>
             </FormSection>
 
@@ -2539,7 +2634,7 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
                   ลูกค้าเข้าถึงไฟล์ ลิงก์ และข้อความส่วนนี้ผ่านรายการซื้อหลังได้รับสิทธิ์
                 </Alert>
 
-                {!isLicenseProduct && renderFileUploadGroup(false)}
+                {!isLicenseProduct && (!skipsFileUpload || realFiles.length > 0) && renderFileUploadGroup(false)}
 
                 <Stack
                   spacing={1.5}
@@ -2567,7 +2662,9 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
                     </Box>
                     <Box>
                       <Typography variant="subtitle1">
-                        05.2 ลิงก์สำหรับลูกค้าหลังซื้อ (ไม่บังคับ)
+                        {isLinkDelivery
+                          ? 'ลิงก์สำหรับลูกค้าหลังซื้อ (อย่างน้อย 1 ลิงก์)'
+                          : '05.2 ลิงก์สำหรับลูกค้าหลังซื้อ (ไม่บังคับ)'}
                       </Typography>
                     </Box>
                   </Stack>
@@ -2775,7 +2872,9 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
                       <Stack direction="row" spacing={1} alignItems="flex-start">
                         <RiCheckboxCircleLine size={20} color="#16A34A" />
                         <Typography variant="body2">
-                          {realFileCount > 0
+                          {isDocumentUnlock
+                            ? 'เปิดสิทธิ์ใช้แม่แบบใน E-KRU หลังยืนยันการชำระเงินสำเร็จ'
+                            : realFileCount > 0
                             ? `ไฟล์สินค้าฉบับเต็ม ${realFileCount} ไฟล์ พร้อมดาวน์โหลดจากรายละเอียดการซื้อ`
                             : form.externalLinks.length > 0
                               ? `ลิงก์ส่งมอบ ${form.externalLinks.length} ลิงก์ พร้อมเปิดจากรายละเอียดการซื้อ`
@@ -3195,14 +3294,28 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
       </Dialog>
       <Dialog
         fullWidth
-        maxWidth="sm"
+        maxWidth="md"
         open={submissionDialogOpen}
+        aria-labelledby="product-submission-terms-title"
+        slotProps={{
+          paper: {
+            sx: {
+              maxWidth: 680,
+              m: { xs: 1.5, sm: 3 },
+              width: { xs: 'calc(100% - 24px)', sm: 'calc(100% - 48px)' },
+              maxHeight: { xs: 'calc(100dvh - 24px)', sm: 'min(800px, calc(100dvh - 48px))' },
+              borderRadius: 2.5,
+            },
+          },
+        }}
         onClose={() => {
           if (!saving) setSubmissionDialogOpen(false);
         }}
       >
-        <DialogTitle>เงื่อนไขการเผยแพร่สินค้า</DialogTitle>
-        <DialogContent dividers>
+        <DialogTitle id="product-submission-terms-title" sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
+          เงื่อนไขการเผยแพร่สินค้า
+        </DialogTitle>
+        <DialogContent dividers sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
           {!!error && (
             <Alert severity="error" sx={{ mb: 2 }}>
               {error}
@@ -3220,10 +3333,9 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
               ยังไม่มีเงื่อนไขการเผยแพร่สินค้าฉบับเผยแพร่ กรุณาให้ผู้ดูแลเผยแพร่เอกสารฉบับสมบูรณ์
             </Alert>
           ) : (
-            <Stack spacing={2}>
-              <Stack
+            <Stack
                 sx={{
-                  p: { xs: 2, md: 2.5 },
+                  p: { xs: 1.5, sm: 2.5 },
                   borderRadius: 2,
                   border: '1px solid',
                   borderColor: 'divider',
@@ -3242,30 +3354,28 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
                     [`.${editorClasses.content.root}`]: {
                       overflow: 'visible',
                       bgcolor: 'transparent',
-                      '& .tiptap.ProseMirror': { p: 0 },
-                      '& .tiptap > :first-child': { mt: 0 },
-                      '& .tiptap > :last-child': { mb: 0 },
+                      '& .tiptap.ProseMirror': {
+                        p: 0,
+                        overflowWrap: 'anywhere',
+                        '& :is(h1, h2, h3, h4, h5, h6)': {
+                          fontSize: { xs: '1rem', sm: '1.125rem' },
+                          fontWeight: 700,
+                          lineHeight: 1.45,
+                          mt: 2.5,
+                          mb: 0.75,
+                        },
+                        '& :is(p, li)': {
+                          fontSize: '0.875rem',
+                          lineHeight: 1.65,
+                        },
+                        '& p': { mb: 1.25 },
+                        '& > :first-child': { mt: 0 },
+                        '& > :last-child': { mb: 0 },
+                      },
                     },
                   }}
                 />
               </Stack>
-              <FormControlLabel
-                control={
-                  <Checkbox
-                    checked={submissionAcceptance.accepted}
-                    onChange={(event) =>
-                      setSubmissionAcceptance({ accepted: event.target.checked })
-                    }
-                  />
-                }
-                label={
-                  <Typography variant="body2" fontWeight={600}>
-                    ฉันได้อ่านและยอมรับเงื่อนไขการเผยแพร่สินค้าพร้อมรายละเอียดข้างต้น
-                  </Typography>
-                }
-                sx={{ m: 0, alignItems: 'center' }}
-              />
-            </Stack>
           )}
           <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 2.5 }}>
             ระบบจะบันทึกวันเวลา รอบการส่ง และเวอร์ชันของ{' '}
@@ -3283,7 +3393,35 @@ export function MarketplaceProductFormView({ productId: initialProductId }: Prop
             และเอกสารที่เกี่ยวข้องไว้เป็นหลักฐาน
           </Typography>
         </DialogContent>
-        <DialogActions>
+        {submissionTerms && !submissionTermsLoading && !submissionTermsError && (
+          <Box sx={{ px: { xs: 2, sm: 3 }, pt: 1, bgcolor: 'background.paper' }}>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={submissionAcceptance.accepted}
+                  onChange={(event) => setSubmissionAcceptance({ accepted: event.target.checked })}
+                />
+              }
+              label={
+                <Typography variant="body2" fontWeight={600}>
+                  ฉันได้อ่านและยอมรับเงื่อนไขการเผยแพร่สินค้าพร้อมรายละเอียดข้างต้น
+                </Typography>
+              }
+              sx={{ ml: -1, mr: 0, alignItems: 'center' }}
+            />
+          </Box>
+        )}
+        <DialogActions
+          disableSpacing
+          sx={{
+            gap: 1,
+            flexWrap: 'wrap',
+            px: { xs: 2, sm: 3 },
+            pt: 1,
+            pb: 2,
+            '& > .MuiButton-root': { flex: { xs: '1 1 auto', sm: '0 0 auto' } },
+          }}
+        >
           <Button color="inherit" disabled={saving} onClick={() => setSubmissionDialogOpen(false)}>
             กลับไปตรวจสอบ
           </Button>

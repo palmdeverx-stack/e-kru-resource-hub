@@ -7,23 +7,30 @@ import Tab from '@mui/material/Tab';
 import Chip from '@mui/material/Chip';
 import Tabs from '@mui/material/Tabs';
 import Card from '@mui/material/Card';
+import Table from '@mui/material/Table';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import Divider from '@mui/material/Divider';
+import TableRow from '@mui/material/TableRow';
 import Checkbox from '@mui/material/Checkbox';
+import TableHead from '@mui/material/TableHead';
+import TableCell from '@mui/material/TableCell';
+import TableBody from '@mui/material/TableBody';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
-import Pagination from '@mui/material/Pagination';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-import CircularProgress from '@mui/material/CircularProgress';
+import TableContainer from '@mui/material/TableContainer';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
+
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
 
 import { formatPrice } from '../../shared/api';
 import { ThaiBankLogo } from '../../shared/bank-logo';
@@ -220,6 +227,7 @@ export function MarketplacePayoutManagementView({ accessGranted = true }: Props)
   const [payoutFlowOpen, setPayoutFlowOpen] = useState(false);
   const [listTab, setListTab] = useState<'ready' | 'history'>('ready');
   const [payoutPage, setPayoutPage] = useState(1);
+  const [payoutRowsPerPage, setPayoutRowsPerPage] = useState(KBIZ_GROUP_LIMIT);
   const [mockMode, setMockMode] = useState(false);
   const [referenceCheck, setReferenceCheck] = useState<
     'idle' | 'checking' | 'available' | 'duplicate' | 'error'
@@ -375,10 +383,10 @@ export function MarketplacePayoutManagementView({ accessGranted = true }: Props)
     const rightReady = Boolean(right.account && right.amount >= payoutPolicy.minimumPayout);
     return Number(rightReady) - Number(leftReady) || right.amount - left.amount;
   });
-  const payoutPageCount = Math.max(1, Math.ceil(sortedAvailable.length / KBIZ_GROUP_LIMIT));
+  const payoutPageCount = Math.max(1, Math.ceil(sortedAvailable.length / payoutRowsPerPage));
   const activePayoutPage = Math.min(payoutPage, payoutPageCount);
-  const pageStart = (activePayoutPage - 1) * KBIZ_GROUP_LIMIT;
-  const pageItems = sortedAvailable.slice(pageStart, pageStart + KBIZ_GROUP_LIMIT);
+  const pageStart = (activePayoutPage - 1) * payoutRowsPerPage;
+  const pageItems = sortedAvailable.slice(pageStart, pageStart + payoutRowsPerPage);
   const pageEligibleSellers = pageItems.filter(
     (item) => item.account && item.amount >= payoutPolicy.minimumPayout
   );
@@ -428,8 +436,8 @@ export function MarketplacePayoutManagementView({ accessGranted = true }: Props)
     );
   };
 
-  const changePayoutPage = (_event: React.ChangeEvent<unknown>, page: number) => {
-    setPayoutPage(page);
+  const changePayoutPage = (_event: unknown, page: number) => {
+    setPayoutPage(page + 1);
     setSelectedSellerIds([]);
   };
 
@@ -802,7 +810,7 @@ export function MarketplacePayoutManagementView({ accessGranted = true }: Props)
       )}
       {loading ? (
         <Box sx={{ py: 8, textAlign: 'center' }}>
-          <CircularProgress />
+          <SplashScreen />
         </Box>
       ) : (
         <Box
@@ -1361,7 +1369,8 @@ export function MarketplacePayoutManagementView({ accessGranted = true }: Props)
             <Tabs
               value={listTab}
               onChange={(_, nextTab: 'ready' | 'history') => setListTab(nextTab)}
-              variant="fullWidth"
+              variant="scrollable"
+              scrollButtons="auto"
               sx={{ mb: 2, borderBottom: '1px solid', borderColor: 'divider' }}
             >
               <Tab value="ready" label={`รายการรอบโอน (${eligibleSellers.length} พร้อม)`} />
@@ -1370,175 +1379,170 @@ export function MarketplacePayoutManagementView({ accessGranted = true }: Props)
             <Card
               variant="outlined"
               sx={{
-                p: { xs: 2, md: 2.5 },
                 minWidth: 0,
                 borderRadius: 3,
-                display: listTab === 'ready' ? 'flex' : 'none',
-                flexDirection: 'column',
+                overflow: 'hidden',
+                display: listTab === 'ready' ? 'block' : 'none',
               }}
             >
               <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                alignItems={{ xs: 'flex-start', sm: 'center' }}
+                direction="row"
+                alignItems="center"
                 justifyContent="space-between"
-                spacing={1}
-                sx={{ mb: 2 }}
+                gap={1}
+                sx={{ px: { xs: 2, md: 2.5 }, py: 1.75 }}
               >
-                <Box>
-                  <Typography variant="h5">รายการรอบโอน</Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    รายการพร้อมโอนอยู่ด้านบน รายการที่ต้องแก้หรือรอสะสมยอดอยู่ด้านล่าง
-                  </Typography>
-                </Box>
-                {!!pageEligibleSellers.length && (
-                  <Button
-                    color="inherit"
-                    startIcon={
-                      <Checkbox
-                        checked={allPageEligibleSelected}
-                        indeterminate={
-                          selectedSellers.length > 0 &&
-                          selectedSellers.length < pageEligibleSellers.length
-                        }
-                        sx={{ p: 0 }}
-                      />
-                    }
-                    onClick={toggleAllOnPage}
-                  >
-                    {allPageEligibleSelected ? 'ยกเลิกที่เลือกในหน้านี้' : 'เลือกทั้งหมดในหน้านี้'}
-                  </Button>
+                <Typography component="h2" variant="h6">รายการรอบโอน</Typography>
+                {selectedSellers.length > 0 && (
+                  <Chip
+                    size="small"
+                    color="primary"
+                    variant="soft"
+                    label={`เลือกแล้ว ${selectedSellers.length} รายการ`}
+                  />
                 )}
               </Stack>
-              <Stack
-                spacing={1.5}
-                sx={{
-                  minHeight: 0,
-                  // maxHeight: { lg: 620 },
-                  overflowY: { lg: 'auto' },
-                  pr: { lg: 0.75 },
-                }}
+
+              <TableContainer
+                tabIndex={0}
+                role="region"
+                aria-label="ตารางรายการรอบโอน เลื่อนแนวนอนเพื่อดูข้อมูลเพิ่มเติม"
               >
-                {available.length ? (
-                  pageItems.map((item) => (
-                    <Card key={item.sellerId} variant="outlined" sx={{ p: 2, flexShrink: 0 }}>
-                      <Stack
-                        direction={{ xs: 'column', xl: 'row' }}
-                        justifyContent="space-between"
-                        spacing={2}
-                      >
-                        <Stack direction="row" spacing={1.5} alignItems="flex-start">
-                          <Checkbox
-                            checked={selectedSellerIds.includes(item.sellerId)}
-                            disabled={
-                              !item.account ||
-                              item.amount < payoutPolicy.minimumPayout ||
-                              saving ||
-                              (selectedSellerIds.length >= KBIZ_GROUP_LIMIT &&
-                                !selectedSellerIds.includes(item.sellerId))
-                            }
-                            onChange={() => toggleSeller(item.sellerId)}
-                            inputProps={{
-                              'aria-label': `เลือกรายการของ ${
-                                item.seller?.display_name || item.sellerId
-                              }`,
-                            }}
-                          />
-                          <div>
-                            <Stack
-                              direction="row"
-                              spacing={1}
-                              useFlexGap
-                              flexWrap="wrap"
-                              alignItems="center"
-                            >
-                              <Typography variant="h6">
-                                {item.seller?.display_name || item.sellerId}
-                              </Typography>
-                              <Chip
-                                size="small"
-                                variant="soft"
-                                color={
-                                  item.account && item.amount >= payoutPolicy.minimumPayout
-                                    ? 'success'
-                                    : 'warning'
-                                }
-                                label={
-                                  !item.account
-                                    ? 'ข้อมูลบัญชีไม่ครบ'
-                                    : item.amount < payoutPolicy.minimumPayout
-                                      ? `ขาดอีก ${formatPrice(payoutPolicy.minimumPayout - item.amount)}`
-                                      : 'พร้อมโอน'
-                                }
-                              />
-                            </Stack>
+                <Table size="small" aria-label="รายการรอบโอน" sx={{ minWidth: 820 }}>
+                  <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
+                    <TableRow>
+                      <TableCell padding="checkbox">
+                        <Checkbox
+                          checked={allPageEligibleSelected}
+                          indeterminate={!allPageEligibleSelected && pageEligibleSellers.some(
+                            (item) => selectedSellerIds.includes(item.sellerId)
+                          )}
+                          disabled={saving || !pageEligibleSellers.length}
+                          onChange={toggleAllOnPage}
+                          inputProps={{ 'aria-label': 'เลือกรายการพร้อมโอนทั้งหมดในหน้านี้' }}
+                        />
+                      </TableCell>
+                      <TableCell align="center" sx={{ width: 64 }}>ลำดับ</TableCell>
+                      <TableCell>ร้านค้า</TableCell>
+                      <TableCell>บัญชีรับเงิน</TableCell>
+                      <TableCell>สถานะ</TableCell>
+                      <TableCell align="right">ยอดรอบโอน</TableCell>
+                      <TableCell align="right">จัดการ</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {pageItems.map((item, index) => {
+                      const shopName = item.seller?.display_name || item.sellerId;
+                      const isReady = Boolean(item.account) && item.amount >= payoutPolicy.minimumPayout;
+                      const isSelected = selectedSellerIds.includes(item.sellerId);
+                      return (
+                        <TableRow key={item.sellerId} hover selected={isSelected}>
+                          <TableCell padding="checkbox">
+                            <Checkbox
+                              checked={isSelected}
+                              disabled={
+                                !isReady ||
+                                saving ||
+                                (selectedSellerIds.length >= KBIZ_GROUP_LIMIT && !isSelected)
+                              }
+                              onChange={() => toggleSeller(item.sellerId)}
+                              inputProps={{ 'aria-label': `เลือกรายการของ ${shopName}` }}
+                            />
+                          </TableCell>
+                          <TableCell align="center">
+                            {(pageStart + index + 1).toLocaleString('th-TH')}
+                          </TableCell>
+                          <TableCell component="th" scope="row" sx={{ minWidth: 140, py: 1.5 }}>
+                            <Typography variant="subtitle2">{shopName}</Typography>
+                          </TableCell>
+                          <TableCell sx={{ minWidth: 220 }}>
                             {item.account ? (
-                              <Stack
-                                direction="row"
-                                spacing={1}
-                                alignItems="center"
-                                sx={{ mt: 0.5 }}
-                              >
+                              <Stack direction="row" spacing={1} alignItems="center">
                                 <ThaiBankLogo
                                   bankCode={item.account.bank_code}
                                   bankName={item.account.bank_name}
                                   size={28}
                                 />
-                                <Typography color="text.secondary">
-                                  {item.account.bank_name} · {item.account.account_number} ·{' '}
-                                  {item.account.account_name}
-                                </Typography>
+                                <Box>
+                                  <Typography variant="body2">{item.account.bank_name}</Typography>
+                                  <Typography variant="caption" color="text.secondary">
+                                    {item.account.account_number} · {item.account.account_name}
+                                  </Typography>
+                                </Box>
                               </Stack>
                             ) : (
-                              <Typography color="text.secondary">ยังไม่มีบัญชีรับเงิน</Typography>
+                              <Typography variant="body2" color="text.secondary">
+                                ยังไม่มีบัญชีรับเงิน
+                              </Typography>
                             )}
-                          </div>
-                        </Stack>
-                        <Stack direction="row" spacing={2} alignItems="center">
-                          <Typography variant="h5" color="success.main">
-                            {formatPrice(item.amount)}
-                          </Typography>
-                          <Button
-                            variant="contained"
-                            disabled={
-                              item.isMock ||
-                              !item.account ||
-                              item.amount < payoutPolicy.minimumPayout
-                            }
-                            loading={saving}
-                            onClick={() => createPayout(item.sellerId)}
-                          >
-                            {item.isMock ? 'สร้างรายการตัวอย่าง' : 'สร้างรายการโอน'}
-                          </Button>
-                        </Stack>
-                      </Stack>
-                    </Card>
-                  ))
-                ) : (
-                  <Alert severity="info">ยังไม่มียอดที่พร้อมทำรอบ</Alert>
-                )}
-              </Stack>
-              {available.length > 0 && (
-                <Stack
-                  direction={{ xs: 'column', sm: 'row' }}
-                  alignItems="center"
-                  justifyContent="space-between"
-                  spacing={1.5}
-                  sx={{ mt: 2.5, pt: 2, borderTop: '1px solid', borderColor: 'divider' }}
-                >
-                  <Typography variant="caption" color="text.secondary">
-                    แสดง {pageStart + 1}–{Math.min(pageStart + KBIZ_GROUP_LIMIT, available.length)}{' '}
-                    จาก {available.length.toLocaleString('th-TH')} รายการ · หน้าละ{' '}
-                    {KBIZ_GROUP_LIMIT}
-                  </Typography>
-                  <Pagination
-                    page={activePayoutPage}
-                    count={payoutPageCount}
-                    color="primary"
-                    shape="rounded"
-                    siblingCount={0}
-                    onChange={changePayoutPage}
+                          </TableCell>
+                          <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                            <Chip
+                              size="small"
+                              variant="soft"
+                              color={isReady ? 'success' : 'warning'}
+                              label={
+                                !item.account
+                                  ? 'ข้อมูลบัญชีไม่ครบ'
+                                  : isReady
+                                    ? 'พร้อมโอน'
+                                    : `ขาดอีก ${formatPrice(payoutPolicy.minimumPayout - item.amount)}`
+                              }
+                            />
+                          </TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                            <Typography variant="subtitle2" color={isReady ? 'success.main' : 'text.primary'}>
+                              {formatPrice(item.amount)}
+                            </Typography>
+                          </TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                            {isReady && !item.isMock ? (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                loading={saving}
+                                onClick={() => createPayout(item.sellerId)}
+                              >
+                                สร้างรายการโอน
+                              </Button>
+                            ) : (
+                              <Typography component="span" variant="body2" color="text.disabled">
+                                —
+                              </Typography>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                    {!pageItems.length && (
+                      <TableRow>
+                        <TableCell colSpan={7} align="center" sx={{ py: 7, color: 'text.secondary' }}>
+                          ยังไม่มียอดที่พร้อมทำรอบ
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+              {!!available.length && (
+                <>
+                  <Divider />
+                  <TablePaginationCustom
+                    count={available.length}
+                    page={activePayoutPage - 1}
+                    rowsPerPage={payoutRowsPerPage}
+                    rowsPerPageOptions={[5, KBIZ_GROUP_LIMIT]}
+                    labelRowsPerPage="แถวต่อหน้า"
+                    onRowsPerPageChange={(event) => {
+                      setPayoutRowsPerPage(Number(event.target.value));
+                      changePayoutPage(event, 0);
+                    }}
+                    labelDisplayedRows={({ from, to, count }) =>
+                      `${from}–${to} จาก ${count.toLocaleString('th-TH')} รายการ`
+                    }
+                    onPageChange={changePayoutPage}
                   />
-                </Stack>
+                </>
               )}
             </Card>
 

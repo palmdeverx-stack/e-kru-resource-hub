@@ -6,10 +6,19 @@ import ts from 'typescript';
 import * as z from 'zod';
 
 const exports = {};
+const deliveryLinks = {};
+const deliverySource = readFileSync(new URL('../../src/sections/marketplace/shared/product-delivery-links.ts', import.meta.url), 'utf8');
+vm.runInNewContext(ts.transpileModule(deliverySource, { compilerOptions: {
+  target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
+} }).outputText, { exports: deliveryLinks, URL, require: () => z });
 const source = readFileSync(new URL('../../src/sections/marketplace/seller/view/product-form-schema.ts', import.meta.url), 'utf8');
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: {
   target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
-} }).outputText, { exports, URL, require: name => { assert.equal(name, 'zod'); return z; } });
+} }).outputText, { exports, URL, require: name => {
+  if (name === '../../shared/product-delivery-links') return deliveryLinks;
+  assert.equal(name, 'zod');
+  return z;
+} });
 const { initialProductForm, ProductDraftSchema, ProductSubmissionSchema } = exports;
 const draft = () => ({ ...initialProductForm, title: 'ทดสอบสินค้า' });
 const submission = () => ({ ...draft(), description: '<p>รายละเอียดสินค้าอย่างครบถ้วน</p>',
@@ -34,4 +43,13 @@ test('validation rejects invalid prices, credential URLs, and excessively long d
     assert.equal(ProductDraftSchema.safeParse({ ...draft(), externalLinks: [{ label: 'link', url }] }).success, false);
   }
   assert.equal(ProductDraftSchema.safeParse({ ...draft(), shortDescription: 'a'.repeat(151) }).success, false);
+});
+
+
+test('link delivery requires a valid link for publication but allows a draft without links', () => {
+  const requiredLinks = deliveryLinks.productDeliveryLinksSchema.min(1);
+  assert.equal(ProductDraftSchema.safeParse(draft()).success, true);
+  assert.equal(requiredLinks.safeParse([]).success, false);
+  assert.equal(requiredLinks.safeParse([{ label: 'เปิดแม่แบบ', url: 'https://e-kru.com' }]).success, true);
+  assert.equal(requiredLinks.safeParse([{ label: 'เปิดแม่แบบ', url: 'javascript:alert(1)' }]).success, false);
 });

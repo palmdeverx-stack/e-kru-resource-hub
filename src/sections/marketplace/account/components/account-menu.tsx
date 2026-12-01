@@ -159,13 +159,15 @@ export function MarketplaceAccountMenu() {
               {user.email}
             </Typography>
           )}
-          <Chip
-            size="small"
-            color={isSuperAdmin ? 'primary' : 'default'}
-            variant="soft"
-            label={t(roleLabel(user.role))}
-            sx={{ mt: 1 }}
-          />
+          {user.role !== 'teacher' && (
+            <Chip
+              size="small"
+              color={isSuperAdmin ? 'primary' : 'default'}
+              variant="soft"
+              label={t(roleLabel(user.role))}
+              sx={{ mt: 1 }}
+            />
+          )}
         </Box>
         <Divider />
         {menuItems.map((item) => {
@@ -199,7 +201,6 @@ export function MarketplaceAccountMenu() {
 
 function roleLabel(role?: string) {
   if (isSuperAdminRole(role)) return 'Super Admin';
-  if (role === 'teacher') return 'ครู';
   if (role === 'school_admin') return 'ผู้ดูแลโรงเรียน';
   if (role === 'student') return 'นักเรียน';
   return 'สมาชิก Marketplace';

@@ -2,21 +2,36 @@ import { NextResponse } from 'next/server';
 
 import { requireRole } from 'src/lib/auth-token';
 import { supabaseAdmin } from 'src/lib/supabase-admin';
+import { listPageMetadata, readListPagination } from 'src/lib/list-pagination';
 
 export async function GET(request: Request) {
   if (!requireRole(request, ['master_admin'])) {
     return NextResponse.json({ message: 'ไม่มีสิทธิ์ดูข้อพิพาทการชำระเงิน' }, { status: 403 });
   }
 
-  const disputeId = new URL(request.url).searchParams.get('id');
+  const params = new URL(request.url).searchParams;
+  const disputeId = params.get('id');
   if (!disputeId) {
-    const { data, error } = await supabaseAdmin
+    const pagination = readListPagination(params);
+    if (!pagination.valid) {
+      return NextResponse.json({ message: 'พารามิเตอร์แบ่งหน้าไม่ถูกต้อง' }, { status: 400 });
+    }
+    const query = supabaseAdmin
       .from('marketplace_payment_disputes')
-      .select('*')
+      .select('*', { count: pagination.enabled ? 'exact' : undefined })
       .order('created_at', { ascending: false })
-      .limit(100);
+      .order('id', { ascending: false });
+    const { data, error, count } = await (pagination.enabled
+      ? query.range(pagination.from, pagination.to)
+      : query.limit(100));
     if (error) return NextResponse.json({ message: error.message }, { status: 500 });
-    return NextResponse.json({ disputes: data ?? [] });
+    return NextResponse.json(
+      {
+        disputes: data ?? [],
+        ...(pagination.enabled && { pagination: listPageMetadata(pagination, count ?? 0) }),
+      },
+      { headers: { 'Cache-Control': 'private, no-store' } }
+    );
   }
 
   const { data: dispute, error } = await supabaseAdmin

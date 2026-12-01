@@ -12,6 +12,7 @@ import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import { Container } from '@mui/material';
 import TableRow from '@mui/material/TableRow';
+import TextField from '@mui/material/TextField';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
@@ -20,16 +21,18 @@ import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
+import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { formatThaiDateTime } from 'src/utils/timezone';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
-import {
-  RiAddLine,
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
+import { RiAddLine ,
   RiEditLine,
+  RiSearchLine,
   RiDeleteBinLine,
   RiNotification3Line,
 } from 'src/components/remix-icon';
@@ -48,6 +51,9 @@ async function parseResponse(response: Response) {
 
 export function PopupAnnouncementManagementView() {
   const [items, setItems] = useState<PopupAnnouncement[]>([]);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -103,6 +109,16 @@ export function PopupAnnouncementManagementView() {
     }
   };
 
+  const searchTerm = search.trim().toLowerCase();
+  const filteredItems = items.filter((item) =>
+    [item.title, ANNOUNCEMENT_AUDIENCE_LABELS[item.audience]].join(' ').toLowerCase().includes(searchTerm)
+  );
+  const activePage = Math.min(page, Math.max(0, Math.ceil(filteredItems.length / rowsPerPage) - 1));
+  const paginatedItems = filteredItems.slice(
+    activePage * rowsPerPage,
+    (activePage + 1) * rowsPerPage
+  );
+
   return (
     <Container maxWidth={false} sx={{ py: { xs: 3 } }}>
       <Stack
@@ -138,10 +154,31 @@ export function PopupAnnouncementManagementView() {
         </Alert>
       )}
 
-      <Card sx={{ mt: 3 }}>
+      <Card variant="outlined" sx={{ p: 2.5, mt: 3, mb: 3, borderRadius: 3 }}>
+        <TextField
+          fullWidth
+          placeholder="ค้นหาชื่อประกาศหรือกลุ่มผู้ชม"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(0);
+          }}
+          slotProps={{
+            htmlInput: { 'aria-label': 'ค้นหาชื่อประกาศหรือกลุ่มผู้ชม' },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <RiSearchLine />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+      </Card>
+      <Card variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
         <TableContainer>
-          <Table>
-            <TableHead>
+          <Table sx={{ minWidth: 800 }}>
+            <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
               <TableRow>
                 <TableCell>ประกาศ</TableCell>
                 <TableCell>กลุ่มผู้ชม</TableCell>
@@ -155,11 +192,11 @@ export function PopupAnnouncementManagementView() {
               {loading ? (
                 <TableRow>
                   <TableCell colSpan={6} align="center" sx={{ py: 8 }}>
-                    <CircularProgress />
+                    <SplashScreen />
                   </TableCell>
                 </TableRow>
-              ) : items.length ? (
-                items.map((item) => (
+              ) : filteredItems.length ? (
+                paginatedItems.map((item) => (
                   <TableRow key={item.id} hover>
                     <TableCell>
                       <Stack direction="row" spacing={1.5} alignItems="center">
@@ -209,13 +246,28 @@ export function PopupAnnouncementManagementView() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={6} align="center" sx={{ py: 8 }}>
-                    ยังไม่มีประกาศ
+                    {searchTerm ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีประกาศ'}
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
         </TableContainer>
+        {!loading && (
+          <TablePaginationCustom
+            count={filteredItems.length}
+            page={activePage}
+            rowsPerPage={rowsPerPage}
+            rowsPerPageOptions={[10, 20, 50]}
+            labelRowsPerPage="แถวต่อหน้า"
+            labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count}`}
+            onPageChange={(_, nextPage) => setPage(nextPage)}
+            onRowsPerPageChange={(event) => {
+              setRowsPerPage(Number(event.target.value));
+              setPage(0);
+            }}
+          />
+        )}
       </Card>
 
       <PopupAnnouncementDialog

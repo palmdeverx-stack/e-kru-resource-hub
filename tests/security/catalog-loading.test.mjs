@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
 
-function catalog({ databaseError = null, officialSellerIds = ['official-seller'] } = {}) {
+function catalog({ databaseError = null, officialSellerIds = ['official-seller'], caller = null } = {}) {
   const calls = [];
   const filters = [];
   const products = Array.from({ length: 14 }, (_, index) => ({
@@ -38,11 +38,14 @@ function catalog({ databaseError = null, officialSellerIds = ['official-seller']
   };
   const mocks = {
     'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
-    'src/lib/auth-token': { requireAuthenticated: () => null },
+    'src/lib/auth-token': { requireAuthenticated: () => caller },
     'src/lib/supabase-admin': { supabaseAdmin: database },
     'src/lib/request-security': {},
     'src/sections/marketplace/shipping/server/config': { getCatalogShippingVisibility: async () => ({ enabled: false, officialSellerIds: [] }) },
-    'src/sections/marketplace/seller/server/system-seller': {},
+    'src/sections/marketplace/seller/server/owned-seller': {},
+    'src/sections/marketplace/seller/server/system-seller': {
+      getEkruSystemSeller: async () => ({ data: null, error: databaseError }),
+    },
     'src/sections/marketplace/seller/server/public-seller': { withPublicSystemStoreFlag: seller => { const { owner_role, ...rest } = seller; return { ...rest, is_system_store: owner_role === 'master_admin' }; } },
     'src/sections/marketplace/seller/server/seller-tools-access': { canViewSellerTools: async () => false, SELLER_TOOLS_CATEGORY: 'seller-tools' },
     'src/sections/marketplace/seller/server/product-media': { withMediaUrls: async product => product, getOfficialProductCoverFallback: async () => null },
@@ -54,6 +57,15 @@ function catalog({ databaseError = null, officialSellerIds = ['official-seller']
   });
   return { ...exports, calls, filters };
 }
+
+test('official inventory requires the owner and reports a missing or unavailable store', async () => {
+  const request = { url: 'https://example.test/products?mine=1&official=1&sellerId=ignored' };
+  assert.equal((await catalog().GET(request)).status, 401);
+  assert.equal((await catalog({ caller: { role: 'marketplace_user' } }).GET(request)).status, 403);
+  const caller = { role: 'master_admin' };
+  assert.equal((await catalog({ caller }).GET(request)).status, 404);
+  assert.equal((await catalog({ caller, databaseError: { message: 'unavailable' } }).GET(request)).status, 503);
+});
 
 test('compact catalog keeps pagination, prices, ratings and sales while selecting only card data', async () => {
   const api = catalog();

@@ -12,9 +12,10 @@ import Divider from '@mui/material/Divider';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
+
+import { SplashScreen } from 'src/components/loading-screen';
 
 type Form = {
   contactName: string;
@@ -100,11 +101,7 @@ export function SellerShippingView() {
   };
 
   if (loading)
-    return (
-      <Box sx={{ display: 'grid', placeItems: 'center', minHeight: 360 }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   return (
     <Container maxWidth={false} sx={{ py: { xs: 3, md: 4 } }}>
       <Typography component="h1" variant="h3">

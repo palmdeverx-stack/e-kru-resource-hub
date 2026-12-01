@@ -18,6 +18,8 @@ import { DocumentCard } from './document-card';
 type CollectionItem = {
   key: string;
   title: string;
+  action?: string;
+  opensNewTab?: boolean;
   href: string;
   description?: string | null;
   metrics?: { created: string; views: string };
@@ -62,8 +64,6 @@ export function DocumentCollection({
     return () => observer.disconnect();
   }, [hasMore, nextCount]);
 
-  const target = opensNewTab ? '_blank' : undefined;
-  const rel = opensNewTab ? 'noopener noreferrer' : undefined;
 
   if (!items.length) {
     return (
@@ -110,15 +110,15 @@ export function DocumentCollection({
                 <TableCell align="right">
                   <Button
                     href={item.href}
-                    target={target}
-                    rel={rel}
+                    target={(item.opensNewTab ?? opensNewTab) ? '_blank' : undefined}
+                    rel={(item.opensNewTab ?? opensNewTab) ? 'noopener noreferrer' : undefined}
                     variant="outlined"
                     color="primary"
                     size="small"
-                    aria-label={`${action} ${item.title}`}
+                    aria-label={`${item.action ?? action} ${item.title}`}
                     sx={{ borderRadius: 999, whiteSpace: 'nowrap' }}
                   >
-                    {action}
+                    {item.action ?? action}
                   </Button>
                 </TableCell>
               </TableRow>
@@ -145,11 +145,11 @@ export function DocumentCollection({
           key={item.key}
           item={item}
           badge={badge}
-          action={action}
+          action={item.action ?? action}
           metrics={item.metrics}
           preview={item.preview}
-          target={target}
-          rel={rel}
+          target={(item.opensNewTab ?? opensNewTab) ? '_blank' : undefined}
+          rel={(item.opensNewTab ?? opensNewTab) ? 'noopener noreferrer' : undefined}
         />
       ))}
     </Box>

@@ -1,13 +1,6 @@
 import * as z from 'zod';
 
-export function isValidExternalUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password;
-  } catch {
-    return false;
-  }
-}
+import { productDeliveryLinksSchema } from '../../shared/product-delivery-links';
 
 function plainText(html: string) {
   return html
@@ -30,6 +23,7 @@ export const initialProductForm = {
   gradeLevelIds: [] as string[],
   tagIds: [] as string[],
   mediaTypeId: '',
+  documentTemplateSlug: '',
   saleTypeId: '',
   price: '0',
   listPrice: '',
@@ -70,6 +64,7 @@ export const ProductDraftSchema = z
     gradeLevelIds: z.array(z.string()),
     tagIds: z.array(z.string()),
     mediaTypeId: z.string(),
+    documentTemplateSlug: z.string().max(80),
     saleTypeId: z.string(),
     price: z
       .string()
@@ -96,21 +91,7 @@ export const ProductDraftSchema = z
     licenseMaxSchoolAdmins: z.string(),
     licenseLineQuota: z.string(),
     licenseQuota: z.string(),
-    externalLinks: z
-      .array(
-        z.object({
-          label: z.string().trim().min(1, 'กรุณากรอกชื่อลิงก์').max(80),
-          url: z
-            .string()
-            .trim()
-            .max(2048)
-            .refine(
-              isValidExternalUrl,
-              'กรุณากรอก URL แบบ http:// หรือ https:// ที่ไม่มีชื่อผู้ใช้หรือรหัสผ่าน'
-            ),
-        })
-      )
-      .max(3),
+    externalLinks: productDeliveryLinksSchema,
     purchaseBenefits: z.array(z.string().trim().max(120, 'รายการต้องไม่เกิน 120 ตัวอักษร')).max(10),
     purchaseBenefitsHtml: z.string().max(30000, 'ข้อความส่งมอบต้องไม่เกิน 30,000 ตัวอักษร'),
     shippingWeightGrams: z.string(),

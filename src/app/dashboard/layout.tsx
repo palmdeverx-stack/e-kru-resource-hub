@@ -188,72 +188,6 @@ const adminNavData: NavSectionProps['data'] = [
     ],
   },
   {
-    subheader: 'ผู้ขายและรางวัล',
-    items: [
-      {
-        title: 'บัญชีร้านค้าในระบบ',
-        path: '/dashboard/seller-accounts',
-        icon: <RiStore3Line />,
-      },
-      {
-        title: 'ตั้งค่ารางวัลผู้ขาย',
-        path: '/dashboard/settings/seller-badges',
-        icon: <RiTrophyLine />,
-      },
-    ],
-  },
-  {
-    subheader: 'การเงิน Marketplace',
-    items: [
-      {
-        title: 'คำสั่งซื้อทั้งหมด',
-        path: paths.marketplace.adminOrders,
-        icon: <RiShoppingCart2Line />,
-      },
-      {
-        title: 'ตรวจสอบ License',
-        path: '/dashboard/licenses',
-        icon: <RiKey2Line />,
-      },
-      {
-        title: 'ใบเสร็จรับเงิน',
-        path: '/dashboard/receipts',
-        icon: <RiReceiptLine />,
-      },
-      {
-        title: 'โอนเงินผู้ขาย',
-        path: '/dashboard/payouts',
-        icon: <RiExchangeDollarLine />,
-      },
-      {
-        title: 'ตั้งค่าการเงิน',
-        path: '/dashboard/settings/finance',
-        icon: <RiSecurePaymentLine />,
-      },
-      {
-        title: 'ตั้งค่าการจัดส่ง',
-        path: '/dashboard/settings/shipping',
-        icon: <RiTruckLine />,
-      },
-    ],
-  },
-  {
-    subheader: 'Marketplace',
-    items: [
-      {
-        title: 'สินค้าทั้งหมด',
-        path: '/dashboard/products',
-        deepMatch: false,
-        icon: <RiSearchLine />,
-      },
-      {
-        title: 'ตะกร้าของฉัน',
-        path: '/dashboard/cart',
-        icon: <RiShoppingCart2Line />,
-      },
-    ],
-  },
-  {
     subheader: SELLER_NAV_SUBHEADER,
     items: [
       {
@@ -296,47 +230,83 @@ const adminNavData: NavSectionProps['data'] = [
     ],
   },
   {
-    subheader: 'ตั้งค่าระบบ',
+    subheader: 'การเงิน Marketplace',
     items: [
       {
-        title: 'ข้อมูลแพลตฟอร์ม',
-        path: '/dashboard/settings/platform',
-        icon: <RiIdCardLine />,
+        title: 'คำสั่งซื้อทั้งหมด',
+        path: paths.marketplace.adminOrders,
+        icon: <RiShoppingCart2Line />,
       },
       {
-        title: 'ตั้งค่า LINE',
-        path: '/dashboard/settings/line',
-        icon: <RiChatSettingsLine />,
+        title: 'ตรวจสอบ License',
+        path: '/dashboard/licenses',
+        icon: <RiKey2Line />,
       },
       {
-        title: 'พื้นที่จัดเก็บ',
-        path: '/dashboard/settings/storage',
-        icon: <RiDatabase2Line />,
+        title: 'ใบเสร็จรับเงิน',
+        path: '/dashboard/receipts',
+        icon: <RiReceiptLine />,
       },
       {
-        title: 'ตั้งค่าแนะนำเพื่อน',
-        path: '/dashboard/settings/referrals',
-        icon: <RiShareForwardLine />,
+        title: 'โอนเงินผู้ขาย',
+        path: '/dashboard/payouts',
+        icon: <RiExchangeDollarLine />,
       },
       {
-        title: 'บัญชีผู้ใช้งาน',
-        path: '/dashboard/settings/system-users',
-        icon: <RiUserSettingsLine />,
+        title: 'ตั้งค่าการเงิน',
+        path: '/dashboard/settings/finance',
+        icon: <RiSecurePaymentLine />,
       },
       {
-        title: 'ภาพรวมและคุณภาพระบบ',
-        path: '/dashboard/settings/system-audit',
-        icon: <RiFlowChart />,
+        title: 'ตั้งค่าการจัดส่ง',
+        path: '/dashboard/settings/shipping',
+        icon: <RiTruckLine />,
+      },
+    ],
+  },
+  {
+    subheader: 'ผู้ขายและรางวัล',
+    items: [
+      {
+        title: 'บัญชีร้านค้าในระบบ',
+        path: '/dashboard/seller-accounts',
+        icon: <RiStore3Line />,
       },
       {
-        title: 'บันทึกความปลอดภัย',
-        path: '/dashboard/settings/security-audit',
-        icon: <RiShieldCheckLine />,
+        title: 'ตั้งค่ารางวัลผู้ขาย',
+        path: '/dashboard/settings/seller-badges',
+        icon: <RiTrophyLine />,
+      },
+    ],
+  },
+  {
+    subheader: 'Marketplace',
+    items: [
+      {
+        title: 'สินค้าทั้งหมด',
+        path: '/dashboard/products',
+        deepMatch: false,
+        icon: <RiSearchLine />,
       },
       {
-        title: 'Feedback จากผู้ใช้',
-        path: '/dashboard/feedback',
-        icon: <RiFeedbackLine />,
+        title: 'ตะกร้าของฉัน',
+        path: '/dashboard/cart',
+        icon: <RiShoppingCart2Line />,
+      },
+    ],
+  },
+  {
+    subheader: 'โฆษณา',
+    items: [
+      {
+        title: 'แบนเนอร์หน้าหลัก',
+        path: paths.marketplace.landingBanners,
+        icon: <RiImageLine />,
+      },
+      {
+        title: 'ประกาศ',
+        path: paths.marketplace.popupAnnouncements,
+        icon: <RiNotification3Line />,
       },
     ],
   },
@@ -388,21 +358,52 @@ const adminNavData: NavSectionProps['data'] = [
             title: 'เอกสารข้อกำหนด',
             path: '/dashboard/master/legal-documents',
           },
-          {
-            title: 'ประกาศ',
-            path: '/dashboard/master/popup-announcements',
-          },
         ],
       },
     ],
   },
   {
-    subheader: 'โฆษณา',
+    subheader: 'ตั้งค่าระบบ',
     items: [
       {
-        title: 'แบนเนอร์หน้าหลัก',
-        path: paths.marketplace.landingBanners,
-        icon: <RiImageLine />,
+        title: 'ข้อมูลแพลตฟอร์ม',
+        path: '/dashboard/settings/platform',
+        icon: <RiIdCardLine />,
+      },
+      {
+        title: 'ตั้งค่า LINE',
+        path: '/dashboard/settings/line',
+        icon: <RiChatSettingsLine />,
+      },
+      {
+        title: 'พื้นที่จัดเก็บ',
+        path: '/dashboard/settings/storage',
+        icon: <RiDatabase2Line />,
+      },
+      {
+        title: 'ตั้งค่าแนะนำเพื่อน',
+        path: '/dashboard/settings/referrals',
+        icon: <RiShareForwardLine />,
+      },
+      {
+        title: 'บัญชีผู้ใช้งาน',
+        path: '/dashboard/settings/system-users',
+        icon: <RiUserSettingsLine />,
+      },
+      {
+        title: 'ภาพรวมและคุณภาพระบบ',
+        path: '/dashboard/settings/system-audit',
+        icon: <RiFlowChart />,
+      },
+      {
+        title: 'บันทึกความปลอดภัย',
+        path: '/dashboard/settings/security-audit',
+        icon: <RiShieldCheckLine />,
+      },
+      {
+        title: 'Feedback จากผู้ใช้',
+        path: '/dashboard/feedback',
+        icon: <RiFeedbackLine />,
       },
     ],
   },
@@ -526,12 +527,26 @@ export default function Layout({ children }: Props) {
       ...section,
       items: section.items
         .filter(
+          (item) => user?.role !== 'master_admin' || item.path !== paths.marketplace.sellerProfile
+        )
+        .filter(
           (item) =>
             shippingEnabled ||
             (user?.role === 'master_admin' && officialShippingEnabled) ||
             item.path !== '/dashboard/seller/shipping'
         )
         .map((item) => {
+          if (user?.role === 'master_admin' && item.path === paths.marketplace.seller) {
+            return {
+              ...item,
+              title: 'ร้านค้าทางการ',
+              path: paths.marketplace.officialStores,
+              activePaths: [
+                ...(item.activePaths ?? []),
+                paths.marketplace.officialStores,
+              ],
+            };
+          }
           const count = approvalNotificationCounts[item.path] ?? 0;
           return count > 0
             ? {

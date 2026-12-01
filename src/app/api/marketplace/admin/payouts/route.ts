@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { requireRole, hasPayoutAccess } from 'src/lib/auth-token';
 import { rejectCrossSiteMutation } from 'src/lib/request-security';
+import { listPageMetadata, readListPagination } from 'src/lib/list-pagination';
 import {
   revealPayoutAccount,
   revealPayoutSnapshot,
@@ -34,8 +35,19 @@ export async function GET(request: Request) {
   if (!hasPayoutAccess(request, caller.sub)) {
     return NextResponse.json({ message: 'กรุณายืนยันรหัสเข้าใช้งานอีกครั้ง' }, { status: 401 });
   }
+  const pagination = readListPagination(new URL(request.url).searchParams);
+  if (!pagination.valid) {
+    return NextResponse.json({ message: 'พารามิเตอร์แบ่งหน้าไม่ถูกต้อง' }, { status: 400 });
+  }
+  const historyQuery = supabaseAdmin
+    .from('marketplace_payouts')
+    .select('*, seller:marketplace_sellers(id, display_name)', {
+      count: pagination.enabled ? 'exact' : undefined,
+    })
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false });
   const now = new Date().toISOString();
-  const [{ data: entries, error }, { data: payouts }, finance, { data: operator }] =
+  const [{ data: entries, error }, { data: payouts, count: payoutCount, error: payoutError }, finance, { data: operator }] =
     await Promise.all([
       supabaseAdmin
         .from('marketplace_ledger_entries')
@@ -43,11 +55,7 @@ export async function GET(request: Request) {
         .eq('account_scope', 'seller')
         .is('payout_id', null)
         .lte('available_at', now),
-      supabaseAdmin
-        .from('marketplace_payouts')
-        .select('*, seller:marketplace_sellers(id, display_name)')
-        .order('created_at', { ascending: false })
-        .limit(50),
+      pagination.enabled ? historyQuery.range(pagination.from, pagination.to) : historyQuery.limit(50),
       getFinanceSettings(),
       supabaseAdmin
         .from('app_users')
@@ -55,7 +63,7 @@ export async function GET(request: Request) {
         .eq('id', caller.sub)
         .maybeSingle(),
     ]);
-  if (error) return NextResponse.json({ message: error.message }, { status: 500 });
+  if (error || payoutError) return NextResponse.json({ message: (error ?? payoutError)?.message }, { status: 500 });
 
   const sellerIds = [...new Set((entries ?? []).map((entry) => entry.seller_id))];
   const { data: sellers } = sellerIds.length
@@ -89,6 +97,7 @@ export async function GET(request: Request) {
       ...value,
     })),
     payouts: (payouts ?? []).map((payout) => revealPayoutSnapshot(payout)),
+    ...(pagination.enabled && { payoutPagination: listPageMetadata(pagination, payoutCount ?? 0) }),
     payoutPolicy: {
       holdDays: Number(finance.hold_days),
       minimumPayout: Number(finance.minimum_payout),

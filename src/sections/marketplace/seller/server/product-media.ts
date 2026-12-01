@@ -5,6 +5,7 @@ import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { getPublicPlatformSettings } from '../../admin/server/platform-settings';
 
 export const PRODUCT_MANAGE_SELECT = `*,
+  media_type:marketplace_media_types(id,name,code,delivery_mode),
   curriculum:marketplace_curricula(id,name),
   grade_levels:marketplace_product_grade_levels(grade_level:marketplace_grade_levels(id,name)),
   tags:marketplace_product_tags(tag:marketplace_tags(id,name)),

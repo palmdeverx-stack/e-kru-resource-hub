@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     ? requestedStatus
     : 'pending_review';
   const requestedPage = Number(searchParams.get('page'));
-  const requestedPageSize = Number(searchParams.get('pageSize'));
+  const requestedPageSize = Number(searchParams.get('pageSize') ?? 10);
   const page = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage)) : 1;
   const pageSize = Number.isFinite(requestedPageSize)
     ? Math.min(50, Math.max(5, Math.floor(requestedPageSize)))

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { requireRole } from 'src/lib/auth-token';
 import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { rejectCrossSiteMutation } from 'src/lib/request-security';
+import { listPageMetadata, readListPagination } from 'src/lib/list-pagination';
 
 import { getPlatformReceiptProviderSnapshot } from 'src/sections/marketplace/admin/server/platform-settings';
 
@@ -109,22 +110,29 @@ export async function GET(request: Request) {
   const caller = requireRole(request, ['master_admin']);
   if (!caller) return unauthorized();
 
-  const [{ data: payments, error: paymentError }, { data: receipts, error: receiptError }] =
-    await Promise.all([
-      supabaseAdmin
-        .from('marketplace_payment_sessions')
-        .select(
-          'id, buyer_id, amount, currency, payment_method, status, submitted_at, bank_transaction_reference, stripe_payment_intent_id, reviewed_at, created_at, orders:marketplace_orders(id, status, paid_at, gross_amount, discount_amount, seller:marketplace_sellers(display_name), items:marketplace_order_items(title, unit_price, list_unit_price, quantity))'
-        )
-        .eq('status', 'verified')
-        .order('reviewed_at', { ascending: false, nullsFirst: false })
-        .limit(200),
-      supabaseAdmin
-        .from('marketplace_receipts')
-        .select('*')
-        .order('issued_at', { ascending: false })
-        .limit(200),
-    ]);
+  const pagination = readListPagination(new URL(request.url).searchParams);
+  if (!pagination.valid) {
+    return NextResponse.json({ message: 'พารามิเตอร์แบ่งหน้าไม่ถูกต้อง' }, { status: 400 });
+  }
+
+  const paymentsQuery = supabaseAdmin
+    .from('marketplace_payment_sessions')
+    .select(
+      'id, buyer_id, amount, currency, payment_method, status, submitted_at, bank_transaction_reference, stripe_payment_intent_id, reviewed_at, created_at, eligible_orders:marketplace_orders!inner(), orders:marketplace_orders(id, status, paid_at, gross_amount, discount_amount, seller:marketplace_sellers(display_name), items:marketplace_order_items(title, unit_price, list_unit_price, quantity))',
+      { count: pagination.enabled ? 'exact' : undefined }
+    )
+    .eq('status', 'verified')
+    .in('eligible_orders.status', ['paid', 'completed'])
+    .order('reviewed_at', { ascending: false, nullsFirst: false })
+    .order('id', { ascending: false });
+  const { data: payments, error: paymentError, count } = await (pagination.enabled
+    ? paymentsQuery.range(pagination.from, pagination.to)
+    : paymentsQuery.limit(200));
+
+  const paymentIds = (payments ?? []).map((payment) => payment.id);
+  const { data: receipts, error: receiptError } = paymentIds.length
+    ? await supabaseAdmin.from('marketplace_receipts').select('*').in('payment_session_id', paymentIds)
+    : { data: [], error: null };
 
   if (paymentError || receiptError) {
     return NextResponse.json(
@@ -170,7 +178,14 @@ export async function GET(request: Request) {
       receipt: receiptMap.get(payment.id) ?? null,
     }));
 
-  return NextResponse.json({ items, provider });
+  return NextResponse.json(
+    {
+      items,
+      provider,
+      ...(pagination.enabled && { pagination: listPageMetadata(pagination, count ?? 0) }),
+    },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  );
 }
 
 export async function POST(request: Request) {

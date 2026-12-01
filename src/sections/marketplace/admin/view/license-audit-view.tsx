@@ -14,17 +14,18 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import Container from '@mui/material/Container';
-import Pagination from '@mui/material/Pagination';
+import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
-import CircularProgress from '@mui/material/CircularProgress';
+import InputAdornment from '@mui/material/InputAdornment';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 import { SCHOOL_FEATURES } from 'src/lib/school-subscription-config';
 
-import { RiKey2Line, RiSearchLine, RiShieldCheckLine } from 'src/components/remix-icon';
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
+import { RiKey2Line , RiSearchLine, RiShieldCheckLine } from 'src/components/remix-icon';
 
 type AuditLicense = {
   id: string;
@@ -95,7 +96,6 @@ type Result = {
   payoutPolicy: { payoutDay: number; holdDays: number };
 };
 
-const PAGE_SIZE = 10;
 const featureLabels = new Map<string, string>(
   SCHOOL_FEATURES.map((feature) => [feature.key, feature.label])
 );
@@ -283,6 +283,7 @@ export function MarketplaceLicenseAuditView() {
   const [scope, setScope] = useState('all');
   const [payment, setPayment] = useState('all');
   const [page, setPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [currentTime, setCurrentTime] = useState<number | null>(null);
 
   useEffect(() => {
@@ -327,16 +328,12 @@ export function MarketplaceLicenseAuditView() {
       );
     });
   }, [payment, query, result?.licenses, scope]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
   const activePage = Math.min(page, pageCount);
-  const visible = filtered.slice((activePage - 1) * PAGE_SIZE, activePage * PAGE_SIZE);
+  const visible = filtered.slice((activePage - 1) * rowsPerPage, activePage * rowsPerPage);
 
   if (loading) {
-    return (
-      <Box sx={{ py: 14, textAlign: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   return (
@@ -389,30 +386,29 @@ export function MarketplaceLicenseAuditView() {
 
           <LicensePurchaseFlowNote payoutPolicy={result.payoutPolicy} />
 
-          <Card variant="outlined" sx={{ mt: 2.5, overflow: 'hidden' }}>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ p: 2 }}>
+          <Card variant="outlined" sx={{ p: 2.5, mt: 2.5, mb: 3, borderRadius: 3 }}>
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
               <TextField
                 fullWidth
-                size="small"
-                label="ค้นหาผู้ซื้อ สินค้า ร้านค้า หรือเลขคำสั่งซื้อ"
+                placeholder="ค้นหาผู้ซื้อ สินค้า ร้านค้า หรือเลขคำสั่งซื้อ"
                 value={query}
                 onChange={(event) => {
                   setQuery(event.target.value);
                   setPage(1);
                 }}
                 slotProps={{
+                  htmlInput: { 'aria-label': 'ค้นหาผู้ซื้อ สินค้า ร้านค้า หรือเลขคำสั่งซื้อ' },
                   input: {
                     startAdornment: (
-                      <Box sx={{ mr: 1, display: 'flex' }}>
+                      <InputAdornment position="start">
                         <RiSearchLine />
-                      </Box>
+                      </InputAdornment>
                     ),
                   },
                 }}
               />
               <TextField
                 select
-                size="small"
                 label="ขอบเขต"
                 value={scope}
                 sx={{ minWidth: 180 }}
@@ -430,7 +426,6 @@ export function MarketplaceLicenseAuditView() {
               </TextField>
               <TextField
                 select
-                size="small"
                 label="การชำระเงิน"
                 value={payment}
                 sx={{ minWidth: 180 }}
@@ -446,11 +441,14 @@ export function MarketplaceLicenseAuditView() {
                 ))}
               </TextField>
             </Stack>
+          </Card>
 
+          <Card variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
             <TableContainer>
               <Table sx={{ minWidth: 1220 }}>
-                <TableHead>
+                <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
                   <TableRow>
+                    <TableCell align="center" sx={{ width: 64 }}>ลำดับ</TableCell>
                     <TableCell>ผู้ซื้อ / คำสั่งซื้อ</TableCell>
                     <TableCell>สินค้า / License</TableCell>
                     <TableCell>ระยะเวลาสิทธิ์</TableCell>
@@ -459,7 +457,7 @@ export function MarketplaceLicenseAuditView() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {visible.map((license) => {
+                  {visible.map((license, index) => {
                     const paid = paymentState(license);
                     const payout = payoutState(license.payout.status);
                     const expiresAtTime = license.expiresAt ? Date.parse(license.expiresAt) : null;
@@ -471,6 +469,9 @@ export function MarketplaceLicenseAuditView() {
                     );
                     return (
                       <TableRow key={license.id} hover>
+                        <TableCell align="center" sx={{ verticalAlign: 'top' }}>
+                          {((activePage - 1) * rowsPerPage + index + 1).toLocaleString('th-TH')}
+                        </TableCell>
                         <TableCell sx={{ verticalAlign: 'top', minWidth: 230 }}>
                           <Typography variant="subtitle2">{buyerName(license.buyer)}</Typography>
                           <Typography variant="caption" color="text.secondary" display="block">
@@ -618,7 +619,7 @@ export function MarketplaceLicenseAuditView() {
                   })}
                   {!visible.length && (
                     <TableRow>
-                      <TableCell colSpan={5} align="center" sx={{ py: 7 }}>
+                      <TableCell colSpan={6} align="center" sx={{ py: 7 }}>
                         ไม่พบ License ตามตัวกรอง
                       </TableCell>
                     </TableRow>
@@ -626,17 +627,19 @@ export function MarketplaceLicenseAuditView() {
                 </TableBody>
               </Table>
             </TableContainer>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 2 }}>
-              <Typography variant="body2" color="text.secondary">
-                พบ {filtered.length.toLocaleString('th-TH')} รายการ
-              </Typography>
-              <Pagination
-                count={pageCount}
-                page={activePage}
-                onChange={(_event, value) => setPage(value)}
-                color="primary"
-              />
-            </Stack>
+            <TablePaginationCustom
+              count={filtered.length}
+              page={activePage - 1}
+              rowsPerPage={rowsPerPage}
+              rowsPerPageOptions={[10, 20, 50]}
+              labelRowsPerPage="แถวต่อหน้า"
+              labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count}`}
+              onPageChange={(_, value) => setPage(value + 1)}
+              onRowsPerPageChange={(event) => {
+                setRowsPerPage(Number(event.target.value));
+                setPage(1);
+              }}
+            />
           </Card>
         </>
       )}

@@ -15,13 +15,13 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
 import { useTranslate } from 'src/locales';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiHeart3Line,
   RiStore2Line,
@@ -263,7 +263,7 @@ export function MarketplaceDashboardCollectionsSection() {
       )}
       {loading ? (
         <Box sx={{ minHeight: 260, display: 'grid', placeItems: 'center' }}>
-          <CircularProgress />
+          <SplashScreen />
         </Box>
       ) : products.length ? (
         <Grid container spacing={2.5}>

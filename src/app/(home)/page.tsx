@@ -5,6 +5,7 @@ import { detectLanguage, getServerTranslations } from 'src/locales/server';
 import { MarketplaceLandingView } from 'src/sections/marketplace/catalog/view/landing-view';
 import { getPublicMarketplaceStats } from 'src/sections/marketplace/catalog/server/public-stats';
 import { getPublicPlatformSettings } from 'src/sections/marketplace/admin/server/platform-settings';
+import { hasPublishedPaidMemoTemplate } from 'src/sections/marketplace/account/server/document-unlock';
 import {
   absoluteMarketplaceUrl,
   MARKETPLACE_OG_IMAGE_URL,
@@ -48,11 +49,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const [lang, { t }, publicStats, documentHighlights] = await Promise.all([
+  const [lang, { t }, publicStats, documentHighlights, paidMemoTemplate] = await Promise.all([
     detectLanguage(),
     getServerTranslations('marketplace'),
     getPublicMarketplaceStats().catch(() => null),
     getDocumentHighlights().catch(() => null),
+    hasPublishedPaidMemoTemplate().catch(() => false),
   ]);
   const memoTemplate =
     documentHighlights?.templates?.find(({ slug }) => slug === 'internal-memo') ??
@@ -113,6 +115,7 @@ export default async function Page() {
       <MarketplaceLandingView
         initialStats={publicStats}
         memoMetrics={memoMetrics}
+        paidMemoTemplate={paidMemoTemplate}
         memoThumbnail={
           memoTemplate && documentThumbnailPath(memoTemplate.slug, memoTemplate.thumbnail_id)
         }

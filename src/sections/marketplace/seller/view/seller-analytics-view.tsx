@@ -30,6 +30,7 @@ import { RouterLink } from 'src/routes/components';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
 import { Chart, useChart } from 'src/components/chart';
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiEyeLine,
   RiSearchLine,
@@ -311,6 +312,7 @@ export function MarketplaceSellerAnalyticsView() {
 
   return (
     <Container maxWidth={false} sx={{ py: { xs: 3, md: 4 } }}>
+      {loading && <SplashScreen />}
       <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" spacing={2}>
         <Box>
           <Stack direction="row" alignItems="center" spacing={1.25}>
@@ -428,7 +430,7 @@ export function MarketplaceSellerAnalyticsView() {
         </Box>
         <TableContainer>
           <Table sx={{ minWidth: 980 }}>
-            <TableHead>
+            <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
               <TableRow>
                 <TableCell>สินค้า</TableCell>
                 <TableCell>สถานะ</TableCell>
@@ -534,7 +536,7 @@ export function MarketplaceSellerAnalyticsView() {
         </Box>
         <TableContainer>
           <Table sx={{ minWidth: 760 }}>
-            <TableHead>
+            <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
               <TableRow>
                 <TableCell>คำค้นหา</TableCell>
                 <TableCell align="right">จำนวนครั้งค้นหา</TableCell>

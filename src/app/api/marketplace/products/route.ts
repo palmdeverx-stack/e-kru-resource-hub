@@ -4,9 +4,10 @@ import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { requireAuthenticated } from 'src/lib/auth-token';
 import { rejectCrossSiteMutation } from 'src/lib/request-security';
 
+import { managedOfficialSeller } from 'src/sections/marketplace/seller/server/owned-seller';
 import { getCatalogShippingVisibility } from 'src/sections/marketplace/shipping/server/config';
-import { provisionEkruSystemSeller } from 'src/sections/marketplace/seller/server/system-seller';
 import { withPublicSystemStoreFlag } from 'src/sections/marketplace/seller/server/public-seller';
+import { getEkruSystemSeller, provisionEkruSystemSeller } from 'src/sections/marketplace/seller/server/system-seller';
 import {
   canViewSellerTools,
   SELLER_TOOLS_CATEGORY,
@@ -93,6 +94,13 @@ export async function GET(request: Request) {
   const mine = url.searchParams.get('mine') === '1';
   const cards = url.searchParams.get('cards') === '1';
   const official = url.searchParams.get('official') === '1';
+  const officialInventory = mine && official;
+  if (officialInventory && !caller) {
+    return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
+  }
+  if (officialInventory && caller?.role !== 'master_admin') {
+    return NextResponse.json({ message: 'ไม่มีสิทธิ์จัดการสินค้าร้านทางการ' }, { status: 403 });
+  }
   const excludeOfficial = !official && url.searchParams.get('excludeOfficial') === '1';
   const bestSeller = url.searchParams.get('bestSeller') === '1';
   const priceFilter = url.searchParams.get('price');
@@ -147,20 +155,35 @@ export async function GET(request: Request) {
     if (!caller) {
       return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
     }
-    const { data: seller } = await supabaseAdmin
-      .from('marketplace_sellers')
-      .select('id')
-      .eq('owner_id', caller.sub)
-      .maybeSingle();
-    sellerId = seller?.id ?? null;
+    if (!officialInventory && caller.role === 'master_admin' && requestedSellerId) {
+      const seller = await managedOfficialSeller(caller, requestedSellerId);
+      if (!seller) {
+        return NextResponse.json({ message: 'ไม่สามารถเข้าถึงร้านค้าทางการนี้' }, { status: 403 });
+      }
+      sellerId = seller.id;
+    } else {
+      const { data: seller, error: sellerError } =
+        caller.role === 'master_admin'
+          ? await getEkruSystemSeller()
+          : await supabaseAdmin
+              .from('marketplace_sellers')
+              .select('id')
+              .eq('owner_id', caller.sub)
+              .maybeSingle();
+      if (sellerError) return NextResponse.json({ message: 'โหลดร้านค้าไม่สำเร็จ' }, { status: 503 });
+      sellerId = seller?.id ?? null;
+    }
     if (!sellerId) {
+      if (caller.role === 'master_admin') {
+        return NextResponse.json({ message: 'ไม่พบร้านค้าทางการ' }, { status: 404 });
+      }
       return NextResponse.json({
         products: [],
         hasMore: false,
         nextPage: null,
         pagination: { page, limit, total: 0, totalPages: 0 },
         counts: { all: 0, draft: 0, pending_review: 0, published: 0, rejected: 0, archived: 0 },
-      });
+      }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
   }
   const [sellerToolsVisible, shipping] = await Promise.all([
@@ -332,7 +355,8 @@ export async function GET(request: Request) {
   );
 
   if (error) {
-    if (error.code === '42P01') return NextResponse.json({ products: [], setupRequired: true });
+    if (!mine && error.code === '42P01')
+      return NextResponse.json({ products: [], setupRequired: true });
     return NextResponse.json({ message: error.message }, { status: 500 });
   }
   const mineCountError = mineCountResults.find((result) => result.error)?.error;
@@ -517,7 +541,7 @@ export async function GET(request: Request) {
           counts,
         }
       : {}),
-  });
+  }, mine ? { headers: { 'Cache-Control': 'private, no-store' } } : undefined);
 }
 
 export async function POST(request: Request) {
@@ -528,18 +552,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
   }
 
-  let { data: seller } = await supabaseAdmin
-    .from('marketplace_sellers')
-    .select('id, status')
-    .eq('owner_id', caller.sub)
-    .maybeSingle();
+  const body = await request.json();
+  const targeted = body.officialSellerId !== undefined;
+  const selectedSeller = targeted && typeof body.officialSellerId === 'string'
+    ? await managedOfficialSeller(caller, body.officialSellerId)
+    : null;
 
-  if (!seller && caller.role === 'master_admin') {
-    const systemSellerResult = await provisionEkruSystemSeller(caller.sub);
-    seller = systemSellerResult.data
-      ? { id: systemSellerResult.data.id, status: systemSellerResult.data.status }
-      : null;
+  if (targeted && !selectedSeller) {
+    return NextResponse.json(
+      { message: 'ไม่พบร้านทางการที่เปิดใช้งานหรือไม่มีสิทธิ์ลงสินค้าในร้านนี้' },
+      { status: 403 }
+    );
   }
+
+  const seller =
+    selectedSeller ??
+    (caller.role === 'master_admin'
+      ? (await provisionEkruSystemSeller(caller.sub)).data
+      : (await supabaseAdmin.from('marketplace_sellers').select('id,status')
+          .eq('owner_id', caller.sub).maybeSingle()).data);
 
   if (!seller) {
     return NextResponse.json(
@@ -557,7 +588,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ message }, { status: 403 });
   }
 
-  const body = await request.json();
   const title = String(body.title ?? '').trim();
   if (title.length < 3) {
     return NextResponse.json(

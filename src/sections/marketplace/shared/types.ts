@@ -296,6 +296,7 @@ export type MarketplaceProduct = {
   media_type_id?: string | null;
   sale_type_id?: string | null;
   resource_type: ResourceType;
+  document_template_slug?: string | null;
   grants_feature_key?: string | null;
   grants_feature_keys?: string[];
   grants_plan_code?: string | null;
@@ -569,6 +570,7 @@ export type MarketplaceFinanceSettings = {
 };
 
 export type ProductInput = {
+  officialSellerId?: string;
   step?: 1 | 2 | 3 | 4;
   title?: string;
   titleEn?: string;
@@ -582,6 +584,7 @@ export type ProductInput = {
   gradeLevelIds?: string[];
   tagIds?: string[];
   mediaTypeId?: string;
+  documentTemplateSlug?: string | null;
   saleTypeId?: string;
   price?: number;
   listPrice?: number | null;

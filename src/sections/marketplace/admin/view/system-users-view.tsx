@@ -15,24 +15,23 @@ import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
+import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
-import TablePagination from '@mui/material/TablePagination';
-import CircularProgress from '@mui/material/CircularProgress';
+import InputAdornment from '@mui/material/InputAdornment';
 
 import { formatThaiDateTime } from 'src/utils/timezone';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
-import {
-  RiUser3Line,
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
+import { RiUser3Line ,
   RiSearchLine,
   RiUserAddLine,
   RiUserForbidLine,
@@ -94,7 +93,7 @@ export function SystemUsersView() {
   const [signupChannelsWarning, setSignupChannelsWarning] = useState('');
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
   const [role, setRole] = useState('');
   const [status, setStatus] = useState('');
   const [searchDraft, setSearchDraft] = useState('');
@@ -233,6 +232,7 @@ export function SystemUsersView() {
             placeholder="ค้นหาชื่อ ชื่อผู้ใช้ หรืออีเมล"
             onChange={(event) => setSearchDraft(event.target.value)}
             slotProps={{
+              htmlInput: { 'aria-label': 'ค้นหาชื่อ ชื่อผู้ใช้ หรืออีเมล' },
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
@@ -286,7 +286,7 @@ export function SystemUsersView() {
         )}
         <TableContainer>
           <Table sx={{ minWidth: 980 }}>
-            <TableHead>
+            <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
               <TableRow>
                 <TableCell>ผู้ใช้งาน</TableCell>
                 <TableCell>ประเภท</TableCell>
@@ -301,7 +301,7 @@ export function SystemUsersView() {
               {loading ? (
                 <TableRow>
                   <TableCell colSpan={7} align="center" sx={{ py: 9 }}>
-                    <CircularProgress size={34} />
+                    <SplashScreen />
                   </TableCell>
                 </TableRow>
               ) : accounts.length === 0 ? (
@@ -402,7 +402,7 @@ export function SystemUsersView() {
             </TableBody>
           </Table>
         </TableContainer>
-        <TablePagination
+        <TablePaginationCustom
           component="div"
           count={total}
           page={page}

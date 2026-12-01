@@ -31,6 +31,7 @@ import { useRouter, useSearchParams } from 'src/routes/hooks';
 import { useTranslate } from 'src/locales';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiTimeLine,
   RiTodoLine,
@@ -824,7 +825,7 @@ export function MarketplaceCatalogView() {
           )}
           {loading && !products.length ? (
             <Box sx={{ py: 10, textAlign: 'center' }}>
-              <CircularProgress />
+              <SplashScreen />
             </Box>
           ) : sortedDisplayedProducts.length ? (
             <Box sx={{ position: 'relative', minHeight: 360 }}>

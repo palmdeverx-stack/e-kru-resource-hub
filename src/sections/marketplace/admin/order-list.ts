@@ -18,6 +18,7 @@ export const orderStatus: Record<string, OrderStatusDisplay> = {
 };
 
 export const adminOrdersPageSize = 25;
+export const adminOrdersPageSizeOptions = [5, 10, adminOrdersPageSize];
 
 export type AdminOrder = {
   id: string;

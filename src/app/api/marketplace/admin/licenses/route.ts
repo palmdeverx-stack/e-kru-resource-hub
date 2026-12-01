@@ -23,6 +23,24 @@ type LicenseRow = {
   order: unknown;
 };
 
+const licenseTables = [
+  'marketplace_user_licenses',
+  'marketplace_school_licenses',
+  'marketplace_platform_licenses',
+] as const;
+
+function readLicenseCursor(value: string) {
+  const [startsAt, id, source, extra] = value.split('|');
+  if (
+    extra !== undefined ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(startsAt ?? '') ||
+    !Number.isFinite(Date.parse(startsAt)) ||
+    !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id ?? '') ||
+    !/^[0-2]$/.test(source ?? '')
+  ) return null;
+  return { startsAt, id, source: Number(source) };
+}
+
 function one<T>(value: T | T[] | null | undefined): T | null {
   return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
 }
@@ -45,24 +63,32 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'กรุณายืนยัน PIN เพื่อดูข้อมูลการเงิน' }, { status: 401 });
   }
 
+  const params = new URL(request.url).searchParams;
+  const cursorParam = params.get('cursor');
+  const cursor = cursorParam ? readLicenseCursor(cursorParam) : null;
+  const paginated = params.has('pageSize') || params.has('cursor');
+  const pageSize = Number(params.get('pageSize') ?? 10);
+  if ((cursorParam && !cursor) || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) {
+    return NextResponse.json({ message: 'พารามิเตอร์แบ่งหน้าไม่ถูกต้อง' }, { status: 400 });
+  }
   const licenseSelect =
     'id,order_id,product_id,feature_keys,starts_at,expires_at,status,product:marketplace_products(id,title,license_target_system,license_scope,license_billing_cycle),order:marketplace_orders(id,buyer_id,seller_id,status,total,currency,created_at,paid_at,payment_session:marketplace_payment_sessions(id,status,payment_method,amount,submitted_at,reviewed_at,bank_transaction_reference,stripe_payment_intent_id,stripe_subscription_id),seller:marketplace_sellers(id,display_name))';
-  const [schoolResult, userResult, platformResult, finance] = await Promise.all([
-    supabaseAdmin
-      .from('marketplace_school_licenses')
-      .select(`${licenseSelect},school_id,license_scope,seat_count`)
+  const loadSource = (index: number, select: string) => {
+    let query = supabaseAdmin.from(licenseTables[index]).select(select)
       .order('starts_at', { ascending: false })
-      .limit(500),
-    supabaseAdmin
-      .from('marketplace_user_licenses')
-      .select(`${licenseSelect},buyer_id`)
-      .order('starts_at', { ascending: false })
-      .limit(500),
-    supabaseAdmin
-      .from('marketplace_platform_licenses')
-      .select(licenseSelect)
-      .order('starts_at', { ascending: false })
-      .limit(500),
+      .order('id', { ascending: false });
+    if (cursor) {
+      const comparison = index > cursor.source ? 'lte' : 'lt';
+      query = query.or(
+        `starts_at.lt.${cursor.startsAt},and(starts_at.eq.${cursor.startsAt},id.${comparison}.${cursor.id})`
+      );
+    }
+    return query.limit(paginated ? pageSize + 1 : 500);
+  };
+  const [userResult, schoolResult, platformResult, finance] = await Promise.all([
+    loadSource(0, `${licenseSelect},buyer_id`),
+    loadSource(1, `${licenseSelect},school_id,license_scope,seat_count`),
+    loadSource(2, licenseSelect),
     getFinanceSettings(),
   ]);
 
@@ -75,20 +101,35 @@ export async function GET(request: Request) {
     );
   }
 
-  const scopedRows = [
+  const availableRows = [
     ...((userResult.data ?? []) as unknown as LicenseRow[]).map((row) => ({
       ...row,
       resolvedScope: 'individual' as const,
+      source: 0,
     })),
     ...((schoolResult.data ?? []) as unknown as LicenseRow[]).map((row) => ({
       ...row,
       resolvedScope: (row.license_scope ?? 'school') as LicenseScope,
+      source: 1,
     })),
     ...((platformResult.data ?? []) as unknown as LicenseRow[]).map((row) => ({
       ...row,
       resolvedScope: 'platform' as const,
+      source: 2,
     })),
   ];
+  if (paginated) {
+    availableRows.sort((left, right) => {
+      if (left.starts_at !== right.starts_at) return left.starts_at < right.starts_at ? 1 : -1;
+      if (left.id !== right.id) return left.id < right.id ? 1 : -1;
+      return left.source - right.source;
+    });
+  }
+  const scopedRows = paginated ? availableRows.slice(0, pageSize) : availableRows;
+  const lastRow = scopedRows.at(-1);
+  const nextCursor = paginated && availableRows.length > pageSize && lastRow
+    ? `${lastRow.starts_at}|${lastRow.id}|${lastRow.source}`
+    : null;
   const orderIds = [...new Set(scopedRows.map((row) => row.order_id))];
   const buyerIds = [
     ...new Set(
@@ -207,6 +248,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     licenses,
+    ...(paginated && { pagination: { pageSize, nextCursor }, summaryScope: 'page' }),
     summary: {
       total: licenses.length,
       active: licenses.filter(

@@ -30,6 +30,7 @@ import { useTranslate } from 'src/locales';
 import { SCHOOL_FEATURES } from 'src/lib/school-subscription-config';
 
 import { Markdown } from 'src/components/markdown';
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiAddLine,
   RiEyeLine,
@@ -59,9 +60,9 @@ import { findSampleProduct } from '../../shared/constants';
 import { useMarketplaceCart } from '../../cart/cart-context';
 import { getMarketplacePricing } from '../../shared/pricing';
 import { hasAnalyticsConsent } from '../../legal/cookie-consent';
-import { MarketplaceSellerLink } from '../../shared/seller-link';
 import { PurchasedAppButton } from '../../account/purchased-app-button';
 import { MARKETPLACE_SELLER_LINE_FEATURE } from '../../seller/line-feature';
+import { MarketplaceSellerLink, getMarketplaceSellerHref } from '../../shared/seller-link';
 import {
   getProduct,
   getProducts,
@@ -286,11 +287,7 @@ export function MarketplaceProductDetailView({
   );
 
   if (loading) {
-    return (
-      <Box sx={{ minHeight: 500, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   if (!product) {
@@ -621,14 +618,7 @@ export function MarketplaceProductDetailView({
   const visibleRelatedProducts = relatedProducts
     .filter((item) => !sellerProductIds.has(item.id))
     .slice(0, 4);
-  const sellerId =
-    product.seller?.id && /^[0-9a-f-]{36}$/i.test(product.seller.id) ? product.seller.id : '';
-  const storeIdentifier = product.seller?.slug || sellerId;
-  const storeHref = storeIdentifier
-    ? pathname.startsWith('/dashboard')
-      ? `/dashboard/store/${storeIdentifier}`
-      : `/store/${storeIdentifier}`
-    : '';
+  const storeHref = getMarketplaceSellerHref(product.seller, pathname);
 
   const sellerAvatar = (size: number) => (
     <MarketplaceSellerLink seller={product.seller} avatarSize={size} showName={false} />
@@ -1358,7 +1348,11 @@ export function MarketplaceProductDetailView({
                   variant="contained"
                   sx={{ mt: 1, px: 3, borderRadius: 6 }}
                 >
-                  {t('productDetail.seller.viewProfile')}
+                  {t(
+                    storeHref === paths.marketplace.officialProducts
+                      ? 'productDetail.seller.viewOfficialProducts'
+                      : 'productDetail.seller.viewProfile'
+                  )}
                 </Button>
               )}
             </Stack>

@@ -43,7 +43,7 @@ export async function GET(request: Request) {
   const page = Math.max(0, Number.parseInt(url.searchParams.get('page') ?? '0', 10) || 0);
   const pageSize = Math.min(
     100,
-    Math.max(10, Number.parseInt(url.searchParams.get('pageSize') ?? '20', 10) || 20)
+    Math.max(10, Number.parseInt(url.searchParams.get('pageSize') ?? '10', 10) || 10)
   );
   const role = url.searchParams.get('role') ?? '';
   const source = url.searchParams.get('source') ?? '';

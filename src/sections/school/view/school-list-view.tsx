@@ -19,21 +19,22 @@ import Tooltip from '@mui/material/Tooltip';
 import TableRow from '@mui/material/TableRow';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
+import TableHead from '@mui/material/TableHead';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
+import InputAdornment from '@mui/material/InputAdornment';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
-import { RemixIcon } from 'src/components/remix-icon';
+import { SplashScreen } from 'src/components/loading-screen';
+import { RemixIcon , RiSearchLine } from 'src/components/remix-icon';
 
 import { listSchools, deleteSchool, updateSchool, toggleSchoolActive } from '../school-actions';
 
@@ -224,17 +225,16 @@ export function SchoolListView() {
             </Typography>
           </Box>
           <TextField
-            size="small"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="ค้นหาชื่อหรือรหัสโรงเรียน"
-            aria-label="ค้นหาโรงเรียน"
             sx={{ width: { xs: 1, sm: 320 } }}
             slotProps={{
+              htmlInput: { 'aria-label': 'ค้นหาชื่อหรือรหัสโรงเรียน' },
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
-                    <RemixIcon icon="eva:search-fill" />
+                    <RiSearchLine />
                   </InputAdornment>
                 ),
               },
@@ -244,7 +244,7 @@ export function SchoolListView() {
 
         <TableContainer>
           <Table sx={{ minWidth: 1160 }}>
-            <TableHead>
+            <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
               <TableRow>
                 <TableCell>โรงเรียน</TableCell>
                 <TableCell>รหัส</TableCell>
@@ -264,7 +264,7 @@ export function SchoolListView() {
                     colSpan={9}
                     sx={{ py: 6, textAlign: 'center', color: 'text.secondary' }}
                   >
-                    กำลังโหลดข้อมูล...
+                    <SplashScreen />
                   </TableCell>
                 </TableRow>
               )}

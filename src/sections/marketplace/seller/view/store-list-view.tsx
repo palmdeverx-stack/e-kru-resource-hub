@@ -26,6 +26,7 @@ import { RouterLink } from 'src/routes/components';
 import { useTranslate } from 'src/locales';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiEyeLine,
   RiCloseLine,
@@ -38,7 +39,7 @@ import {
 } from 'src/components/remix-icon';
 
 import { MarketplaceSellerBadges } from '../../shared/seller-badges';
-import { isSellerProfileVerified } from '../../shared/seller-completion';
+import { isSellerProfileVerified, getMarketplaceSellerLogo } from '../../shared/seller-completion';
 
 type PublicStore = Pick<
   MarketplaceSeller,
@@ -130,6 +131,7 @@ export function MarketplaceStoreListView({
 
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+      {loading && !debouncedSearch && <SplashScreen />}
       <Stack spacing={{ xs: 3, md: 4 }}>
         <Box
           sx={{
@@ -357,7 +359,7 @@ function StoreCard({ store }: { store: PublicStore }) {
           }}
         />
         <Avatar
-          src={store.logo_url ?? undefined}
+          src={getMarketplaceSellerLogo(store)}
           alt={storeName}
           slotProps={{ img: { loading: 'lazy', decoding: 'async' } }}
           sx={{

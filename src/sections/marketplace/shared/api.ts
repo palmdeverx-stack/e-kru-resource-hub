@@ -148,7 +148,7 @@ export async function getProducts(
   if (params?.limit) searchParams.set('limit', String(params.limit));
 
   const response = await fetch(`/api/marketplace/products?${searchParams}`, {
-    cache: 'no-store',
+    cache: params?.mine ? 'reload' : 'no-store',
     signal: options?.signal,
   });
   return parseResponse<{

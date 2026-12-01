@@ -5,7 +5,7 @@ import { requireAuthenticated } from 'src/lib/auth-token';
 import { rejectCrossSiteMutation } from 'src/lib/request-security';
 
 import { refreshedImages } from 'src/sections/marketplace/seller/server/product-media';
-import { ownedProduct, ownedSellerId } from 'src/sections/marketplace/seller/server/owned-seller';
+import { ownedProduct, managedProductSeller } from 'src/sections/marketplace/seller/server/owned-seller';
 
 type Context = { params: Promise<{ id: string; imageId: string }> };
 
@@ -15,10 +15,10 @@ export async function DELETE(request: Request, { params }: Context) {
   const caller = requireAuthenticated(request);
   if (!caller) return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
 
-  const seller = await ownedSellerId(caller.sub);
+  const { id: productId, imageId } = await params;
+  const seller = await managedProductSeller(caller, productId);
   if (!seller) return NextResponse.json({ message: 'ไม่พบร้านค้า' }, { status: 404 });
 
-  const { id: productId, imageId } = await params;
   const product = await ownedProduct(productId, seller.id);
   if (!product) return NextResponse.json({ message: 'ไม่พบสินค้า' }, { status: 404 });
 
@@ -62,10 +62,10 @@ export async function PATCH(request: Request, { params }: Context) {
   const caller = requireAuthenticated(request);
   if (!caller) return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
 
-  const seller = await ownedSellerId(caller.sub);
+  const { id: productId, imageId } = await params;
+  const seller = await managedProductSeller(caller, productId);
   if (!seller) return NextResponse.json({ message: 'ไม่พบร้านค้า' }, { status: 404 });
 
-  const { id: productId, imageId } = await params;
   const product = await ownedProduct(productId, seller.id);
   if (!product) return NextResponse.json({ message: 'ไม่พบสินค้า' }, { status: 404 });
 

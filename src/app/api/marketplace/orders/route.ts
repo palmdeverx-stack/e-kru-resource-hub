@@ -4,6 +4,7 @@ import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { requireAuthenticated } from 'src/lib/auth-token';
 import { isActionAllowed } from 'src/lib/auth-rate-limit';
 import { rejectCrossSiteMutation } from 'src/lib/request-security';
+import { listPageMetadata, readListPagination } from 'src/lib/list-pagination';
 
 import { STRIPE_MINIMUM_THB } from 'src/sections/marketplace/shared/payment';
 import { money, getFinanceSettings } from 'src/sections/marketplace/admin/server/finance';
@@ -75,17 +76,25 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
   }
 
+  const pagination = readListPagination(new URL(request.url).searchParams);
+  if (!pagination.valid) {
+    return NextResponse.json({ message: 'พารามิเตอร์แบ่งหน้าไม่ถูกต้อง' }, { status: 400 });
+  }
+
   const queryStarted = performance.now();
   const summary = new URL(request.url).searchParams.get('summary') === '1';
   const columns: string = summary
     ? 'id, payment_session_id, total, currency, status, created_at, seller:marketplace_sellers(id, display_name, slug, logo_url, owner_role), items:marketplace_order_items(id, title, unit_price, quantity, product:marketplace_products(id, title, title_en, short_description, short_description_en, cover_url, resource_type, license_target_system, grants_feature_key, grants_feature_keys, images:marketplace_product_images(id, is_cover, storage_bucket, storage_path)))'
     : '*, seller:marketplace_sellers(id, display_name, slug, logo_url, owner_role), items:marketplace_order_items(*, product:marketplace_products(id, title, title_en, short_description, short_description_en, file_url, cover_url, resource_type, license_target_system, grants_feature_key, grants_feature_keys, license_scope, images:marketplace_product_images(*), files:marketplace_product_files(*)))';
-  const { data: orders, error } = await supabaseAdmin
+  let ordersQuery = supabaseAdmin
     .from('marketplace_orders')
-    .select(columns)
+    .select(columns, { count: pagination.enabled ? 'exact' : undefined })
     .eq('buyer_id', caller.sub)
-    .order('created_at', { ascending: false })
-    .returns<
+    .order('created_at', { ascending: false });
+  if (pagination.enabled) {
+    ordersQuery = ordersQuery.order('id', { ascending: false }).range(pagination.from, pagination.to);
+  }
+  const { data: orders, error, count } = await ordersQuery.returns<
       Array<{
         status: string;
         items: Array<Record<string, unknown>>;
@@ -154,7 +163,7 @@ export async function GET(request: Request) {
     })
   );
 
-  return NextResponse.json({ orders: safeOrders }, {
+  return NextResponse.json({ orders: safeOrders, ...(pagination.enabled && { pagination: listPageMetadata(pagination, count ?? 0) }) }, {
     headers: {
       'Cache-Control': 'private, no-store',
       'Server-Timing': `orders;dur=${queryMs.toFixed(1)}, media;dur=${(performance.now() - mediaStarted).toFixed(1)}`,

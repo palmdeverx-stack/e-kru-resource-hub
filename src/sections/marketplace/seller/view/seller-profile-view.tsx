@@ -23,11 +23,11 @@ import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import { amber, deepOrange } from '@mui/material/colors';
 import LinearProgress from '@mui/material/LinearProgress';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiEyeLine,
   RiEditLine,
@@ -142,11 +142,7 @@ export function MarketplaceSellerProfileView() {
   const [previewFile, setPreviewFile] = useState<DocumentPreviewFile | null>(null);
 
   if (loading) {
-    return (
-      <Box sx={{ minHeight: 500, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   if (!seller) {

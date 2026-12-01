@@ -15,19 +15,19 @@ import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
+import Container from '@mui/material/Container';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
+import TableHead from '@mui/material/TableHead';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
+import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
-import TablePagination from '@mui/material/TablePagination';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { paths } from 'src/routes/paths';
 
@@ -37,9 +37,11 @@ import { formatBangkokDateTimeInput } from 'src/utils/timezone';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
 import { Editor } from 'src/components/editor';
-import {
-  RiAddLine,
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
+import { RiAddLine ,
   RiEditLine,
+  RiSearchLine,
   RiFileTextLine,
   RiDeleteBinLine,
   RiExternalLinkLine,
@@ -103,6 +105,7 @@ function toLocalDateTime(value: string | null) {
 export function MarketplaceLegalDocumentManagementView() {
   const { user } = useAuthContext();
   const [items, setItems] = useState<MarketplaceLegalDocument[]>([]);
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [providerDisplayName, setProviderDisplayName] = useState('');
@@ -157,11 +160,6 @@ export function MarketplaceLegalDocumentManagementView() {
       );
   }, [user?.role]);
 
-  useEffect(() => {
-    const lastPage = Math.max(0, Math.ceil(items.length / rowsPerPage) - 1);
-    setPage((current) => Math.min(current, lastPage));
-  }, [items.length, rowsPerPage]);
-
   if (user?.role !== 'master_admin' && user?.role !== 'marketplace_admin') {
     return (
       <Box sx={{ p: 4 }}>
@@ -173,7 +171,6 @@ export function MarketplaceLegalDocumentManagementView() {
   const missingTypes = LEGAL_DOCUMENT_TYPES.filter(
     (type) => !items.some((item) => item.document_type === type)
   );
-  const paginatedItems = items.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
 
   const openCreate = () => {
     setEditing(null);
@@ -243,8 +240,18 @@ export function MarketplaceLegalDocumentManagementView() {
     }
   };
 
+  const searchTerm = search.trim().toLowerCase();
+  const filteredItems = items.filter((item) =>
+    [item.title, LEGAL_DOCUMENT_LABELS[item.document_type], item.provider_name, item.version].join(' ').toLowerCase().includes(searchTerm)
+  );
+  const activePage = Math.min(page, Math.max(0, Math.ceil(filteredItems.length / rowsPerPage) - 1));
+  const paginatedItems = filteredItems.slice(
+    activePage * rowsPerPage,
+    (activePage + 1) * rowsPerPage
+  );
+
   return (
-    <Box sx={{ p: { xs: 2.5, md: 4 } }}>
+    <Container maxWidth={false} sx={{ py: { xs: 3 } }}>
       <Stack
         direction={{ xs: 'column', md: 'row' }}
         justifyContent="space-between"
@@ -295,15 +302,36 @@ export function MarketplaceLegalDocumentManagementView() {
         </Alert>
       )}
 
-      <Card sx={{ mt: 3 }}>
+      <Card variant="outlined" sx={{ p: 2.5, mt: 3, mb: 3, borderRadius: 3 }}>
+        <TextField
+          fullWidth
+          placeholder="ค้นหาชื่อเอกสาร ผู้ให้บริการ หรือเวอร์ชัน"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(0);
+          }}
+          slotProps={{
+            htmlInput: { 'aria-label': 'ค้นหาชื่อเอกสาร ผู้ให้บริการ หรือเวอร์ชัน' },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <RiSearchLine />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+      </Card>
+      <Card variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
         {loading ? (
           <Box sx={{ minHeight: 320, display: 'grid', placeItems: 'center' }}>
-            <CircularProgress />
+            <SplashScreen />
           </Box>
         ) : (
           <TableContainer>
-            <Table>
-              <TableHead>
+            <Table sx={{ minWidth: 880 }}>
+              <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
                 <TableRow>
                   <TableCell>เอกสาร</TableCell>
                   <TableCell sx={{ minWidth: 150 }}>ใช้ที่ส่วนใด</TableCell>
@@ -373,17 +401,24 @@ export function MarketplaceLegalDocumentManagementView() {
                     </TableCell>
                   </TableRow>
                 ))}
+                {!filteredItems.length && (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 8 }}>
+                      {searchTerm ? 'ไม่พบเอกสารที่ค้นหา' : 'ยังไม่มีเอกสาร'}
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </TableContainer>
         )}
         {!loading && (
-          <TablePagination
+          <TablePaginationCustom
             component="div"
-            count={items.length}
-            page={page}
+            count={filteredItems.length}
+            page={activePage}
             rowsPerPage={rowsPerPage}
-            rowsPerPageOptions={[5, 10, 25]}
+            rowsPerPageOptions={[10, 20, 50]}
             labelRowsPerPage="แถวต่อหน้า"
             labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count}`}
             onPageChange={(_, nextPage) => setPage(nextPage)}
@@ -527,6 +562,6 @@ export function MarketplaceLegalDocumentManagementView() {
           </Button>
         </DialogActions>
       </Dialog>
-    </Box>
+    </Container>
   );
 }

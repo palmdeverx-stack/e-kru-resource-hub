@@ -7,8 +7,8 @@ import { rejectCrossSiteMutation } from 'src/lib/request-security';
 import { revealPayoutAccount, encryptPayoutAccountFields } from 'src/lib/financial-data-cipher';
 
 import { findThaiBank } from 'src/sections/marketplace/shared/thai-banks';
-import { provisionEkruSystemSeller } from 'src/sections/marketplace/seller/server/system-seller';
 import { notifyMarketplaceAdmins } from 'src/sections/marketplace/admin/server/line-notifications';
+import { getEkruSystemSeller, provisionEkruSystemSeller } from 'src/sections/marketplace/seller/server/system-seller';
 
 const SELLER_TYPES = ['individual', 'teacher', 'school', 'company', 'publisher', 'university'];
 
@@ -75,15 +75,22 @@ export async function GET(request: Request) {
   }
 
   if (new URL(request.url).searchParams.get('summary') === '1') {
-    const { data: summary, error: summaryError } = await supabaseAdmin
+    const summaryQuery = supabaseAdmin
       .from('marketplace_sellers')
       .select(
-        'id, owner_id, owner_role, display_name, bio, logo_url, cover_url, seller_name, phone, contact_email, status, profile_review_status, profile_rejection_reason, rejection_reason, seller_agreement_accepted_at, copyright_confirmed_at, fee_agreement_accepted_at, pdpa_accepted_at, document_count:marketplace_seller_documents(count), payout_count:marketplace_seller_payout_accounts(count)'
+        'id, owner_id, owner_role, display_name, bio, logo_url, cover_url, seller_name, phone, contact_email, status, is_hidden, profile_review_status, profile_rejection_reason, rejection_reason, seller_agreement_accepted_at, copyright_confirmed_at, fee_agreement_accepted_at, pdpa_accepted_at, document_count:marketplace_seller_documents(count), payout_count:marketplace_seller_payout_accounts(count)'
       )
-      .eq('owner_id', caller.sub)
-      .maybeSingle();
-    if (summaryError) return NextResponse.json({ message: summaryError.message }, { status: 500 });
-    if (summary && !(caller.role === 'master_admin' && summary.status === 'suspended')) {
+    const official = caller.role === 'master_admin' ? await getEkruSystemSeller() : null;
+    if (official?.error) {
+      return NextResponse.json({ message: 'โหลดร้านค้าทางการไม่สำเร็จ' }, { status: 503 });
+    }
+    const { data: summary, error: summaryError } = official
+      ? official.data
+        ? await summaryQuery.eq('id', official.data.id).maybeSingle()
+        : { data: null, error: null }
+      : await summaryQuery.eq('owner_id', caller.sub).maybeSingle();
+    if (summaryError) return NextResponse.json({ message: 'โหลดข้อมูลร้านค้าไม่สำเร็จ' }, { status: 500 });
+    if (summary) {
       const { document_count, payout_count, ...seller } = summary;
       const count = (value: unknown) => {
         const row = Array.isArray(value) ? value[0] : value;
@@ -101,6 +108,18 @@ export async function GET(request: Request) {
       return NextResponse.json({ seller: null });
   }
 
+  if (caller.role === 'master_admin') {
+    const existing = await getEkruSystemSeller();
+    const result = existing.data || existing.error ? existing : await provisionEkruSystemSeller(caller.sub);
+    if (result.error || !result.data) {
+      return NextResponse.json(
+        { message: 'ไม่สามารถโหลดร้านค้าทางการได้' },
+        { status: 500 }
+      );
+    }
+    return NextResponse.json({ seller: await withSellerRelations(result.data) });
+  }
+
   const { data: existingSeller, error } = await supabaseAdmin
     .from('marketplace_sellers')
     .select('*')
@@ -108,38 +127,6 @@ export async function GET(request: Request) {
     .maybeSingle();
   if (error) return NextResponse.json({ message: error.message }, { status: 500 });
 
-  if (caller.role === 'master_admin' && existingSeller?.status === 'suspended') {
-    const { data: sharedStores, error: sharedError } = await supabaseAdmin
-      .from('marketplace_sellers')
-      .select('*')
-      .eq('owner_role', 'master_admin')
-      .eq('status', 'active')
-      .limit(2);
-    if (sharedError)
-      return NextResponse.json({ message: 'โหลดร้านทางการไม่สำเร็จ' }, { status: 500 });
-    // Resolve only an unambiguous active official store; never reactivate the suspended store.
-    if (sharedStores?.length === 1)
-      return NextResponse.json({ seller: await withSellerRelations(sharedStores[0]) });
-  }
-
-  if (caller.role === 'master_admin' || caller.role === 'marketplace_admin') {
-    if (existingSeller?.owner_role === 'master_admin') {
-      return NextResponse.json({ seller: await withSellerRelations(existingSeller) });
-    }
-    const result = await provisionEkruSystemSeller(caller.sub, {
-      bio: existingSeller?.bio,
-      contactEmail: existingSeller?.contact_email,
-      displayName: existingSeller?.display_name,
-      displayNameEn: existingSeller?.display_name_en,
-    });
-    if (result.error || !result.data) {
-      return NextResponse.json(
-        { message: result.error?.message ?? 'ไม่สามารถเตรียมร้านระบบ E-KRU ได้' },
-        { status: 500 }
-      );
-    }
-    return NextResponse.json({ seller: await withSellerRelations(result.data) });
-  }
   const sellerWithRelations = await withSellerRelations(existingSeller);
   const pendingProfile = existingSeller?.pending_profile_data as Record<string, unknown> | null;
   if (new URL(request.url).searchParams.get('edit') === '1' && pendingProfile) {
@@ -196,32 +183,13 @@ export async function POST(request: Request) {
   }
 
   if (caller.role === 'master_admin' && !body?.sellerId) {
-    const { data: ownSeller, error: ownError } = await supabaseAdmin
-      .from('marketplace_sellers')
-      .select('id, status')
-      .eq('owner_id', caller.sub)
-      .maybeSingle();
-    if (ownError)
-      return NextResponse.json({ message: 'โหลดข้อมูลร้านค้าไม่สำเร็จ' }, { status: 500 });
-    if (ownSeller?.status === 'suspended') {
-      const { data: sharedStores, error: sharedError } = await supabaseAdmin
-        .from('marketplace_sellers')
-        .select('id, owner_id')
-        .eq('owner_role', 'master_admin')
-        .eq('status', 'active')
-        .limit(2);
-      if (sharedError)
-        return NextResponse.json({ message: 'โหลดร้านทางการไม่สำเร็จ' }, { status: 500 });
-      if (sharedStores?.length !== 1)
-        return NextResponse.json(
-          { message: 'กรุณาเลือกแก้ไขร้านทางการที่เปิดใช้งานจากหน้าร้าน' },
-          { status: 409 }
-        );
-      systemSellerOwnerId = sharedStores[0].owner_id;
-    }
+    const official = await getEkruSystemSeller();
+    if (official.error)
+      return NextResponse.json({ message: 'โหลดร้านทางการไม่สำเร็จ' }, { status: 500 });
+    if (official.data) systemSellerOwnerId = official.data.owner_id;
   }
 
-  if (caller.role === 'master_admin' || caller.role === 'marketplace_admin') {
+  if (caller.role === 'master_admin') {
     const displayName = String(body?.displayName ?? '').trim();
     const companyName = String(body?.companyName ?? '').trim();
     const companyTaxId = String(body?.companyTaxId ?? '').replace(/\D/g, '');

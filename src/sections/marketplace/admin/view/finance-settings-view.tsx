@@ -21,6 +21,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import { RiEyeLine, RiEyeOffLine } from 'src/components/remix-icon';
 
 import { ThaiBankAutocomplete } from '../../shared/bank-autocomplete';
@@ -207,7 +208,7 @@ export function MarketplaceFinanceSettingsView({ accessGranted = true, onAccessE
     }
   };
 
-  if (loading) return <CircularProgress sx={{ m: 6 }} />;
+  if (loading) return <SplashScreen />;
 
   const localWebhookTarget = getLocalWebhookTarget(form.stripeWebhookUrl);
   const formatStripeAmount = (amount: number, currency = 'thb') =>

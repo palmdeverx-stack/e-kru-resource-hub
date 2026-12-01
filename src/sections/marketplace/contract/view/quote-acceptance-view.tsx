@@ -17,7 +17,6 @@ import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { paths } from 'src/routes/paths';
 import { useRouter } from 'src/routes/hooks';
@@ -25,6 +24,7 @@ import { RouterLink } from 'src/routes/components';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import { RiFilePaper2Line, RiShieldCheckLine } from 'src/components/remix-icon';
 
 import { useAuthContext } from 'src/auth/hooks';
@@ -130,11 +130,7 @@ export function QuoteAcceptanceView({ token }: { token: string }) {
   };
 
   if (loading) {
-    return (
-      <Box sx={{ minHeight: '70vh', display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
   if (!deal) {
     return (

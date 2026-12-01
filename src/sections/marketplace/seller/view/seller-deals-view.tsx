@@ -21,11 +21,11 @@ import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
 import { Form, Field } from 'src/components/hook-form';
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiAddLine,
   RiSendPlaneLine,
@@ -205,11 +205,7 @@ export function SellerDealsView() {
   };
 
   if (loading) {
-    return (
-      <Box sx={{ minHeight: 480, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   return (

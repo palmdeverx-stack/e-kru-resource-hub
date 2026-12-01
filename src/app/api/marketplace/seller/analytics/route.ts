@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { requireAuthenticated } from 'src/lib/auth-token';
 
+import { getEkruSystemSeller } from 'src/sections/marketplace/seller/server/system-seller';
+
 const ALLOWED_RANGES = new Set([7, 30, 90, 365]);
 
 function bangkokStartOfToday() {
@@ -41,7 +43,10 @@ export async function GET(request: Request) {
   const caller = requireAuthenticated(request);
   if (!caller) return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
 
-  const { data: seller, error: sellerError } = await supabaseAdmin
+  const { data: seller, error: sellerError } =
+    caller.role === 'master_admin'
+      ? await getEkruSystemSeller()
+      : await supabaseAdmin
     .from('marketplace_sellers')
     .select('id, display_name, status')
     .eq('owner_id', caller.sub)

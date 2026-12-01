@@ -4,6 +4,7 @@ import { requireRole } from 'src/lib/auth-token';
 import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { parseGuardianBody } from 'src/lib/student-guardian';
 import { createManagedUser } from 'src/lib/create-managed-user';
+import { listPageMetadata, readListPagination } from 'src/lib/list-pagination';
 import { getDepartmentGrantedPermissions } from 'src/lib/department-permission-access';
 
 // ----------------------------------------------------------------------
@@ -36,10 +37,16 @@ export async function GET(request: Request) {
     }
   }
 
+  const pagination = readListPagination(new URL(request.url).searchParams);
+  if (!pagination.valid) {
+    return NextResponse.json({ message: 'พารามิเตอร์แบ่งหน้าไม่ถูกต้อง' }, { status: 400 });
+  }
+
   let query = supabaseAdmin
     .from('app_users')
     .select(
-      'id, username, email, first_name, last_name, avatar_url, role, school_id, school:schools!app_users_school_id_fkey(name), created_at, must_change_password, student_status, student_code, national_id, name_prefix, first_name_en, last_name_en, nickname, gender, birth_date, nationality, ethnicity, religion, is_active, import_confirmed_at, staff_type, employment_status, employment_start_date, appointment_date, contract_end_date, position_title, academic_rank, is_school_director, line_linked_at, line_display_name'
+      'id, username, email, first_name, last_name, avatar_url, role, school_id, school:schools!app_users_school_id_fkey(name), created_at, must_change_password, student_status, student_code, national_id, name_prefix, first_name_en, last_name_en, nickname, gender, birth_date, nationality, ethnicity, religion, is_active, import_confirmed_at, staff_type, employment_status, employment_start_date, appointment_date, contract_end_date, position_title, academic_rank, is_school_director, line_linked_at, line_display_name',
+      { count: pagination.enabled ? 'exact' : undefined }
     )
     .order('created_at', { ascending: false });
 
@@ -50,7 +57,8 @@ export async function GET(request: Request) {
     if (role) query = query.eq('role', role);
   }
 
-  const { data, error } = await query;
+  if (pagination.enabled) query = query.order('id', { ascending: false }).range(pagination.from, pagination.to);
+  const { data, error, count } = await query;
 
   if (error) {
     return NextResponse.json({ message: error.message }, { status: 500 });
@@ -99,7 +107,13 @@ export async function GET(request: Request) {
     }),
   }));
 
-  return NextResponse.json({ users }, { headers: { 'Cache-Control': 'private, no-store' } });
+  return NextResponse.json(
+    {
+      users,
+      ...(pagination.enabled && { pagination: listPageMetadata(pagination, count ?? 0) }),
+    },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  );
 }
 
 export async function POST(request: Request) {

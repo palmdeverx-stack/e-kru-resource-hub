@@ -13,10 +13,10 @@ import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
 import LinearProgress from '@mui/material/LinearProgress';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiCloudLine,
   RiSave3Line,
@@ -148,11 +148,7 @@ export function MarketplaceStorageMonitoringView() {
   }
 
   if (loading) {
-    return (
-      <Container maxWidth="xl" sx={{ py: 10, textAlign: 'center' }}>
-        <CircularProgress />
-      </Container>
-    );
+    return <SplashScreen />;
   }
 
   const statusColor =

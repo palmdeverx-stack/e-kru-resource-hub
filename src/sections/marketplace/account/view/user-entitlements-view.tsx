@@ -11,12 +11,12 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { CONFIG } from 'src/global-config';
 import { useTranslate } from 'src/locales';
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiRocketLine,
   RiShieldCheckLine,
@@ -211,7 +211,7 @@ export function UserEntitlementsView() {
 
       {loading ? (
         <Box sx={{ py: 12, textAlign: 'center' }}>
-          <CircularProgress />
+          <SplashScreen />
         </Box>
       ) : entitlements.length ? (
         <Grid container spacing={3} sx={{ mt: 3 }}>

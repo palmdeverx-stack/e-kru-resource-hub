@@ -12,7 +12,6 @@ import Chip from '@mui/material/Chip';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
-import Skeleton from '@mui/material/Skeleton';
 import Container from '@mui/material/Container';
 import TextField from '@mui/material/TextField';
 import IconButton from '@mui/material/IconButton';
@@ -27,6 +26,7 @@ import { RouterLink } from 'src/routes/components';
 import { useTranslate } from 'src/locales';
 import { brandColors } from 'src/theme/brand-colors';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiFileLine,
   RiTeamLine,
@@ -286,7 +286,7 @@ export function OfficialProductsView() {
                   alt=""
                   fill
                   priority
-                  sizes="(min-width: 900px) 240px, (min-width: 600px) 200px, 160px"
+                  unoptimized
                   style={{ objectFit: 'contain' }}
                 />
               </Box>
@@ -582,18 +582,7 @@ export function OfficialProductsView() {
             </Box>
 
             {loading ? (
-              <Grid container spacing={{ xs: 2, md: 2.5 }}>
-                {Array.from({ length: 8 }).map((_, index) => (
-                  <Grid key={index} size={{ xs: 12, sm: 6, lg: 4 }}>
-                    <Paper variant="outlined" sx={{ p: 1.25 }}>
-                      <Skeleton variant="rounded" sx={{ aspectRatio: '16 / 11' }} />
-                      <Skeleton width="48%" sx={{ mt: 2 }} />
-                      <Skeleton height={32} />
-                      <Skeleton width="72%" />
-                    </Paper>
-                  </Grid>
-                ))}
-              </Grid>
+              <SplashScreen />
             ) : loadError && !products.length ? (
               <Paper variant="outlined" sx={{ p: 5, textAlign: 'center' }}>
                 <Typography color="error.main">{text.loadError}</Typography>
@@ -622,7 +611,7 @@ export function OfficialProductsView() {
                     src="/assets/mascot/kumi_question.png"
                     alt=""
                     fill
-                    sizes="132px"
+                    unoptimized
                     style={{ objectFit: 'contain' }}
                   />
                 </Box>

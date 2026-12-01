@@ -8,6 +8,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
+import Menu from '@mui/material/Menu';
 import Table from '@mui/material/Table';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
@@ -17,21 +18,22 @@ import MenuItem from '@mui/material/MenuItem';
 import TableRow from '@mui/material/TableRow';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
+import TableHead from '@mui/material/TableHead';
+import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
-import TablePagination from '@mui/material/TablePagination';
-import CircularProgress from '@mui/material/CircularProgress';
+import InputAdornment from '@mui/material/InputAdornment';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
-import { RiEyeLine, RiSearchLine, RiStore3Line, RiPercentLine } from 'src/components/remix-icon';
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
+import { RiEyeLine , RiMailLine, RiMore2Line, RiSearchLine, RiStore3Line, RiPercentLine } from 'src/components/remix-icon';
 
 import { useAuthContext } from 'src/auth/hooks';
 
@@ -83,6 +85,7 @@ const sellerTypeLabel: Record<MarketplaceSeller['seller_type'], string> = {
 
 export function MarketplaceSellerAccountListView() {
   const { user } = useAuthContext();
+  const [sellerMenu, setSellerMenu] = useState<{ anchor: HTMLElement; seller: SellerAccount } | null>(null);
   const [reminderSeller, setReminderSeller] = useState<SellerAccount | null>(null);
   const [testEmailOpen, setTestEmailOpen] = useState(false);
   const [sellers, setSellers] = useState<SellerAccount[]>([]);
@@ -220,11 +223,11 @@ export function MarketplaceSellerAccountListView() {
       </Stack>
 
       {testEmailOpen && <SellerReminderDialog testOnly onClose={() => setTestEmailOpen(false)} />}
-      <Card variant="outlined" sx={{ p: 2, mt: 3, mb: 2, borderRadius: 3 }}>
+      <Card variant="outlined" sx={{ p: 2.5, mt: 3, mb: 3, borderRadius: 3 }}>
         <Stack
           component="form"
           direction={{ xs: 'column', md: 'row' }}
-          spacing={1.5}
+          spacing={2}
           onSubmit={(event) => {
             event.preventDefault();
             setPage(0);
@@ -233,11 +236,11 @@ export function MarketplaceSellerAccountListView() {
         >
           <TextField
             fullWidth
-            size="small"
             placeholder="ค้นหาชื่อร้าน ผู้ขาย อีเมล หรือเบอร์โทร"
             value={searchInput}
             onChange={(event) => setSearchInput(event.target.value)}
             slotProps={{
+              htmlInput: { 'aria-label': 'ค้นหาชื่อร้าน ผู้ขาย อีเมล หรือเบอร์โทร' },
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
@@ -249,7 +252,6 @@ export function MarketplaceSellerAccountListView() {
           />
           <TextField
             select
-            size="small"
             label="สถานะ"
             value={status}
             onChange={(event) => {
@@ -281,7 +283,7 @@ export function MarketplaceSellerAccountListView() {
           {statsError}
         </Alert>
       )}
-      <Card variant="outlined">
+      <Card variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
         <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2.5, py: 2 }}>
           <Typography variant="h6">รายการร้านค้า</Typography>
           <Chip size="small" variant="soft" label={`${total.toLocaleString('th-TH')} ร้าน`} />
@@ -290,19 +292,17 @@ export function MarketplaceSellerAccountListView() {
           tabIndex={0}
           role="region"
           aria-label="ตารางบัญชีร้านค้า เลื่อนแนวนอนเพื่อดูข้อมูลเพิ่มเติม"
-          sx={{ maxHeight: 720, overflowX: 'auto', overscrollBehaviorX: 'contain' }}
+          sx={{ overflowX: 'auto', overscrollBehaviorX: 'contain' }}
         >
           <Table
-            stickyHeader
             aria-label="บัญชีร้านค้าในระบบ"
             sx={{
-              width: 'max-content',
-              minWidth: 1600,
+              minWidth: 1400,
               '& th, & td': { whiteSpace: 'nowrap' },
               '& td': { py: 2, verticalAlign: 'top' },
             }}
           >
-            <TableHead>
+            <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
               <TableRow>
                 <TableCell sx={{ width: 64 }}>ลำดับ</TableCell>
                 <TableCell sx={{ minWidth: 280 }}>ร้านค้า / ประเภท</TableCell>
@@ -311,7 +311,7 @@ export function MarketplaceSellerAccountListView() {
                 <TableCell>ค่าธรรมเนียม</TableCell>
                 <TableCell sx={{ minWidth: 180 }}>สถิติร้านค้า</TableCell>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>อัปเดตล่าสุด</TableCell>
-                <TableCell align="right" sx={{ minWidth: 260 }}>
+                <TableCell align="right" sx={{ width: 80 }}>
                   จัดการ
                 </TableCell>
               </TableRow>
@@ -320,7 +320,7 @@ export function MarketplaceSellerAccountListView() {
               {loading ? (
                 <TableRow>
                   <TableCell colSpan={8} align="center" sx={{ py: 10 }}>
-                    <CircularProgress size={32} />
+                    <SplashScreen />
                     <Typography color="text.secondary" sx={{ mt: 1 }}>
                       กำลังโหลดบัญชีร้านค้า...
                     </Typography>
@@ -431,26 +431,15 @@ export function MarketplaceSellerAccountListView() {
                         </Typography>
                       </TableCell>
                       <TableCell align="right">
-                        <Stack direction="row" justifyContent="flex-end" spacing={1}>
-                          <Button
-                            component={RouterLink}
-                            href={paths.marketplace.sellerAccount(seller.id)}
-                            size="small"
-                            variant="outlined"
-                            startIcon={<RiEyeLine />}
-                          >
-                            ดูรายละเอียด
-                          </Button>
-                          {['draft', 'rejected'].includes(seller.status) && (
-                            <Button
-                              size="small"
-                              onClick={() => setReminderSeller(seller)}
-                              variant="text"
-                            >
-                              ส่งอีเมลเตือน
-                            </Button>
-                          )}
-                        </Stack>
+                        <IconButton
+                          size="small"
+                          aria-label={`จัดการร้าน ${seller.display_name}`}
+                          aria-haspopup="menu"
+                          aria-expanded={sellerMenu?.seller.id === seller.id}
+                          onClick={(event) => setSellerMenu({ anchor: event.currentTarget, seller })}
+                        >
+                          <RiMore2Line size={20} />
+                        </IconButton>
                       </TableCell>
                     </TableRow>
                   );
@@ -468,13 +457,13 @@ export function MarketplaceSellerAccountListView() {
             </TableBody>
           </Table>
         </TableContainer>
-        <TablePagination
+        <TablePaginationCustom
           component="div"
           count={total}
           page={page}
           rowsPerPage={rowsPerPage}
           rowsPerPageOptions={[10, 25, 50]}
-          labelRowsPerPage="แสดงต่อหน้า"
+          labelRowsPerPage="แถวต่อหน้า"
           labelDisplayedRows={({ from, to, count }) => `${from}–${to} จาก ${count}`}
           onPageChange={(_, nextPage) => setPage(nextPage)}
           onRowsPerPageChange={(event) => {
@@ -483,6 +472,33 @@ export function MarketplaceSellerAccountListView() {
           }}
         />
       </Card>
+      <Menu
+        anchorEl={sellerMenu?.anchor}
+        open={Boolean(sellerMenu)}
+        onClose={() => setSellerMenu(null)}
+      >
+        {sellerMenu && (
+          <MenuItem
+            component={RouterLink}
+            href={paths.marketplace.sellerAccount(sellerMenu.seller.id)}
+            onClick={() => setSellerMenu(null)}
+            sx={{ gap: 1.25 }}
+          >
+            <RiEyeLine size={18} /> ดูรายละเอียด
+          </MenuItem>
+        )}
+        {sellerMenu && ['draft', 'rejected'].includes(sellerMenu.seller.status) && (
+          <MenuItem
+            onClick={() => {
+              setReminderSeller(sellerMenu.seller);
+              setSellerMenu(null);
+            }}
+            sx={{ gap: 1.25 }}
+          >
+            <RiMailLine size={18} /> ส่งอีเมลเตือน
+          </MenuItem>
+        )}
+      </Menu>
       {reminderSeller && (
         <SellerReminderDialog
           sellerId={reminderSeller.id}

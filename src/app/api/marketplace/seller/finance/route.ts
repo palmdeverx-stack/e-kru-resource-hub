@@ -5,6 +5,7 @@ import { requireAuthenticated } from 'src/lib/auth-token';
 import { revealPayoutSnapshot } from 'src/lib/financial-data-cipher';
 
 import { DEFAULT_FINANCE_SETTINGS } from 'src/sections/marketplace/admin/server/finance';
+import { getEkruSystemSeller } from 'src/sections/marketplace/seller/server/system-seller';
 
 type BuyerInfo = {
   id: string;
@@ -148,13 +149,18 @@ export async function GET(request: Request) {
   const caller = requireAuthenticated(request);
   if (!caller) return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
 
-  const { data: seller } = await supabaseAdmin
+  const summaryOnly = new URL(request.url).searchParams.get('summary') === '1';
+  const { data: seller, error: sellerError } =
+    summaryOnly && caller.role === 'master_admin'
+      ? await getEkruSystemSeller()
+      : await supabaseAdmin
     .from('marketplace_sellers')
     .select('id, display_name, status, owner_role, commission_rate_override')
     .eq('owner_id', caller.sub)
     .maybeSingle();
+  if (sellerError) return NextResponse.json({ message: 'โหลดข้อมูลร้านค้าไม่สำเร็จ' }, { status: 503 });
   if (!seller) return NextResponse.json({ message: 'ไม่พบร้านค้า' }, { status: 404 });
-  if (new URL(request.url).searchParams.get('summary') === '1') {
+  if (summaryOnly) {
     return getDashboardSummary(seller.id);
   }
 

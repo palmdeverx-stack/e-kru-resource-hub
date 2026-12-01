@@ -9,7 +9,7 @@ import { optimizeUploadedImage } from 'src/lib/server-image-optimizer';
 import { scanBufferForMalware, MalwareScannerUnavailableError } from 'src/lib/malware-scanner';
 
 import { refreshedFiles } from 'src/sections/marketplace/seller/server/product-media';
-import { ownedProduct, ownedSellerId } from 'src/sections/marketplace/seller/server/owned-seller';
+import { ownedProduct, managedProductSeller } from 'src/sections/marketplace/seller/server/owned-seller';
 import {
   signUploadTicket,
   verifyUploadTicket,
@@ -41,10 +41,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (csrfError) return csrfError;
   const caller = requireAuthenticated(request);
   if (!caller) return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
-  const seller = await ownedSellerId(caller.sub, caller.role);
+  const { id: productId } = await params;
+  const seller = await managedProductSeller(caller, productId);
   if (!seller || seller.status !== 'active')
     return NextResponse.json({ message: 'ไม่มีสิทธิ์อัปโหลด' }, { status: 403 });
-  const { id: productId } = await params;
   if (!(await ownedProduct(productId, seller.id)))
     return NextResponse.json({ message: 'ไม่พบสินค้า' }, { status: 404 });
   const parsed = BodySchema.safeParse(await request.json().catch(() => null));

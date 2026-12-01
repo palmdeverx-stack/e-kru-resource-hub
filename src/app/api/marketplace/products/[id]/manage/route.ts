@@ -5,8 +5,8 @@ import { requireAuthenticated } from 'src/lib/auth-token';
 import { rejectCrossSiteMutation } from 'src/lib/request-security';
 import { ALL_SCHOOL_FEATURE_KEYS } from 'src/lib/school-subscription-config';
 
-import { ownedSellerId } from 'src/sections/marketplace/seller/server/owned-seller';
 import { isSubscriptionSaleType } from 'src/sections/marketplace/shared/sale-type-access';
+import { managedProductSeller } from 'src/sections/marketplace/seller/server/owned-seller';
 import { MARKETPLACE_MINIMUM_PAID_PRICE_THB } from 'src/sections/marketplace/shared/payment';
 import { removeProductFiles } from 'src/sections/marketplace/seller/server/product-file-storage';
 import { notifyMarketplaceAdmins } from 'src/sections/marketplace/admin/server/line-notifications';
@@ -31,6 +31,7 @@ import {
   MAX_PURCHASE_BENEFITS_HTML_LENGTH,
   MAX_PURCHASE_BENEFITS_TEXT_LENGTH,
 } from 'src/sections/marketplace/shared/purchase-benefits';
+import { isValidExternalUrl, DOCUMENT_TEMPLATE_SLUG, canSellDocumentTemplates, productDeliveryLinksSchema, LINK_DELIVERY_MEDIA_TYPE_CODE, DOCUMENT_UNLOCK_MEDIA_TYPE_CODE } from 'src/sections/marketplace/shared/product-delivery-links';
 
 const MAX_EXTERNAL_LINKS = 3;
 const MAX_PURCHASE_BENEFITS = 10;
@@ -82,10 +83,10 @@ export async function GET(request: Request, { params }: Context) {
   const caller = requireAuthenticated(request);
   if (!caller) return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
 
-  const seller = await ownedSellerId(caller.sub, caller.role);
+  const { id } = await params;
+  const seller = await managedProductSeller(caller, id);
   if (!seller) return NextResponse.json({ message: 'ไม่พบร้านค้า' }, { status: 404 });
 
-  const { id } = await params;
   const { data: product, error } = await supabaseAdmin
     .from('marketplace_products')
     .select(PRODUCT_MANAGE_SELECT)
@@ -107,7 +108,8 @@ export async function PATCH(request: Request, { params }: Context) {
   const caller = requireAuthenticated(request);
   if (!caller) return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
 
-  const seller = await ownedSellerId(caller.sub, caller.role);
+  const { id } = await params;
+  const seller = await managedProductSeller(caller, id);
   if (!seller) return NextResponse.json({ message: 'ไม่พบร้านค้า' }, { status: 404 });
   if (seller.status !== 'active') {
     return NextResponse.json(
@@ -116,7 +118,6 @@ export async function PATCH(request: Request, { params }: Context) {
     );
   }
 
-  const { id } = await params;
   const body = await request.json();
   const visibilityAction = String(body.visibilityAction ?? '');
 
@@ -220,16 +221,7 @@ export async function PATCH(request: Request, { params }: Context) {
       if (urlValue.length > 2048) {
         return NextResponse.json({ message: 'URL ต้องไม่เกิน 2,048 ตัวอักษร' }, { status: 400 });
       }
-      try {
-        const parsedUrl = new URL(urlValue);
-        if (
-          !['http:', 'https:'].includes(parsedUrl.protocol) ||
-          parsedUrl.username ||
-          parsedUrl.password
-        ) {
-          throw new Error('unsupported URL');
-        }
-      } catch {
+      if (!isValidExternalUrl(urlValue)) {
         return NextResponse.json(
           { message: 'URL ต้องถูกต้องและขึ้นต้นด้วย http:// หรือ https://' },
           { status: 400 }
@@ -346,12 +338,45 @@ export async function PATCH(request: Request, { params }: Context) {
     if (mediaTypeId) {
       const { data: mediaType } = await supabaseAdmin
         .from('marketplace_media_types')
-        .select('id, delivery_mode')
+        .select('id, code, delivery_mode')
         .eq('id', mediaTypeId)
         .eq('is_active', true)
         .maybeSingle();
       if (!mediaType) {
         return NextResponse.json({ message: 'ประเภทสื่อไม่มีอยู่หรือถูกปิดใช้งาน' }, { status: 400 });
+      }
+      if (mediaType.code === DOCUMENT_UNLOCK_MEDIA_TYPE_CODE) {
+        if (!canSellDocumentTemplates(caller.role, seller.owner_role)) {
+          return NextResponse.json({ message: 'เฉพาะร้านค้าทางการเท่านั้นที่ขายแม่แบบเอกสารได้' }, { status: 403 });
+        }
+        if (body.submit && !body.documentTemplateSlug) {
+          return NextResponse.json({ message: 'กรุณาเลือกแม่แบบเอกสารก่อนเผยแพร่' }, { status: 400 });
+        }
+        if (body.documentTemplateSlug !== undefined) {
+          const slug = body.documentTemplateSlug;
+          if (slug !== null) {
+            if (typeof slug !== 'string' || slug.length > 80 || !DOCUMENT_TEMPLATE_SLUG.test(slug)) {
+              return NextResponse.json({ message: 'รหัสแม่แบบเอกสารไม่ถูกต้อง' }, { status: 400 });
+            }
+            const { data: template, error } = await supabaseAdmin
+              .from('system_document_templates')
+              .select('slug')
+              .eq('slug', slug)
+              .eq('version', 'published')
+              .maybeSingle();
+            if (error || !template) {
+              return NextResponse.json(
+                { message: error ? 'ตรวจสอบแม่แบบเอกสารไม่สำเร็จ' : 'แม่แบบเอกสารยังไม่เผยแพร่' },
+                { status: error ? 503 : 400 }
+              );
+            }
+            update.document_template_slug = slug;
+          } else {
+            update.document_template_slug = null;
+          }
+        }
+      } else if (body.documentTemplateSlug !== undefined) {
+        return NextResponse.json({ message: 'เลือกประเภทปลดล็อกแม่แบบเอกสารก่อน' }, { status: 400 });
       }
       if (mediaType.delivery_mode === 'feature_unlock' && caller.role !== 'master_admin') {
         return NextResponse.json(
@@ -367,6 +392,18 @@ export async function PATCH(request: Request, { params }: Context) {
         )
       ) {
         return NextResponse.json({ message: 'ระบบจัดส่งยังไม่เปิดใช้งาน' }, { status: 409 });
+      }
+      if (mediaType.code !== DOCUMENT_UNLOCK_MEDIA_TYPE_CODE) {
+        const { data: current, error } = await supabaseAdmin
+          .from('marketplace_products')
+          .select('document_template_slug')
+          .eq('id', id)
+          .eq('seller_id', seller.id)
+          .maybeSingle();
+        if (error && !['42703', 'PGRST204'].includes(error.code ?? '')) {
+          return NextResponse.json({ message: 'ตรวจสอบแม่แบบของสินค้าไม่สำเร็จ' }, { status: 503 });
+        }
+        if (current?.document_template_slug) update.document_template_slug = null;
       }
       update.media_type_id = mediaType.id;
       update.resource_type = mediaType.delivery_mode;
@@ -700,6 +737,15 @@ export async function PATCH(request: Request, { params }: Context) {
     .select('id')
     .maybeSingle();
   if (error || !updated) {
+    if (
+      Object.hasOwn(update, 'document_template_slug') &&
+      ['PGRST204', '42703'].includes(error?.code ?? '')
+    ) {
+      return NextResponse.json(
+        { message: 'ฐานข้อมูล Marketplace ยังไม่ได้ติดตั้งระบบปลดล็อกแม่แบบเอกสาร' },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       { message: error?.message ?? 'ไม่พบสินค้า' },
       { status: error ? 500 : 404 }
@@ -739,6 +785,7 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   if (body.submit) {
+
     const submissionAcceptance =
       body.submissionAcceptance && typeof body.submissionAcceptance === 'object'
         ? (body.submissionAcceptance as Record<string, unknown>)
@@ -873,7 +920,38 @@ export async function PATCH(request: Request, { params }: Context) {
     if (productFiles.some((file) => file.scan_status === 'rejected')) {
       return NextResponse.json({ message: 'ยังส่งสินค้าไม่ได้ เนื่องจากมีไฟล์ที่ถูกระงับ' }, { status: 409 });
     }
-    if (product.resource_type !== 'feature_unlock' && actualFiles.length < 1) {
+    const isDocumentUnlock = product.media_type?.code === DOCUMENT_UNLOCK_MEDIA_TYPE_CODE;
+    if (isDocumentUnlock) {
+      if (!canSellDocumentTemplates(caller.role, seller.owner_role)) {
+        return NextResponse.json({ message: 'เฉพาะร้านค้าทางการเท่านั้นที่ขายแม่แบบเอกสารได้' }, { status: 403 });
+      }
+      if (!product.document_template_slug || productSaleType?.pricing_mode !== 'paid') {
+        return NextResponse.json(
+          { message: 'เลือกแม่แบบเอกสารและประเภทจำหน่ายแบบมีค่าใช้จ่ายก่อนเผยแพร่' },
+          { status: 400 }
+        );
+      }
+      const { data: template, error: templateError } = await supabaseAdmin
+        .from('system_document_templates')
+        .select('slug')
+        .eq('slug', product.document_template_slug)
+        .eq('version', 'published')
+        .maybeSingle();
+      if (templateError || !template) {
+        return NextResponse.json(
+          { message: templateError ? 'ตรวจสอบแม่แบบเอกสารไม่สำเร็จ' : 'แม่แบบเอกสารยังไม่เผยแพร่' },
+          { status: templateError ? 503 : 400 }
+        );
+      }
+    }
+    const isLinkDelivery = product.media_type?.code === LINK_DELIVERY_MEDIA_TYPE_CODE;
+    if (isLinkDelivery && !productDeliveryLinksSchema.min(1).safeParse(product.external_links).success) {
+      return NextResponse.json(
+        { message: 'กรุณาเพิ่มลิงก์ส่งมอบที่ถูกต้องอย่างน้อย 1 ลิงก์' },
+        { status: 400 }
+      );
+    }
+    if (!isLinkDelivery && !isDocumentUnlock && product.resource_type !== 'feature_unlock' && actualFiles.length < 1) {
       return NextResponse.json(
         { message: 'กรุณาเพิ่มไฟล์จริงอย่างน้อย 1 ไฟล์ สูงสุด 5 ไฟล์ ไม่นับไฟล์ตัวอย่าง' },
         { status: 400 }
@@ -1034,10 +1112,10 @@ export async function DELETE(request: Request, { params }: Context) {
   const caller = requireAuthenticated(request);
   if (!caller) return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
 
-  const seller = await ownedSellerId(caller.sub, caller.role);
+  const { id } = await params;
+  const seller = await managedProductSeller(caller, id);
   if (!seller) return NextResponse.json({ message: 'ไม่พบร้านค้า' }, { status: 404 });
 
-  const { id } = await params;
   const { data: product, error } = await supabaseAdmin
     .from('marketplace_products')
     .select(

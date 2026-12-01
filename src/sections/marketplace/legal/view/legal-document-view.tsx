@@ -12,13 +12,13 @@ import Alert from '@mui/material/Alert';
 import Divider from '@mui/material/Divider';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { fDateTime } from 'src/utils/format-time';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
 import { Editor } from 'src/components/editor';
+import { SplashScreen } from 'src/components/loading-screen';
 import { editorClasses } from 'src/components/editor/classes';
 import { RiShieldCheckLine } from 'src/components/remix-icon';
 
@@ -53,7 +53,7 @@ export function MarketplaceLegalDocumentView({ documentType }: Props) {
       <Container maxWidth="lg">
         {loading ? (
           <Box sx={{ minHeight: 360, display: 'grid', placeItems: 'center' }}>
-            <CircularProgress />
+            <SplashScreen />
           </Box>
         ) : error ? (
           <Alert severity="error">{error}</Alert>

@@ -19,14 +19,15 @@ import TableRow from '@mui/material/TableRow';
 import Skeleton from '@mui/material/Skeleton';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import Container from '@mui/material/Container';
+import TableHead from '@mui/material/TableHead';
 import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
 
 import { UploadAvatar } from 'src/components/upload';
 import { RemixIcon } from 'src/components/remix-icon';
 import { Form, Field } from 'src/components/hook-form';
+import { SplashScreen } from 'src/components/loading-screen';
 
 import { useAuthContext } from 'src/auth/hooks';
 
@@ -117,7 +118,7 @@ export function SchoolProfileView({ readOnly = false }: Props) {
   }
 
   if (isLoading) {
-    return <SchoolProfileSkeleton />;
+    return <SplashScreen />;
   }
 
   if (isError || !school) {
@@ -543,7 +544,7 @@ export function SchoolProfileView({ readOnly = false }: Props) {
 
         <TableContainer sx={{ display: { xs: 'none', md: 'block' } }}>
           <Table>
-            <TableHead>
+            <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
               <TableRow>
                 <TableCell>บุคลากร</TableCell>
                 <TableCell>ฝ่าย</TableCell>
@@ -697,23 +698,5 @@ function ReadOnlyInfo({ icon, label, value, description }: ReadOnlyInfoProps) {
         </Typography>
       </Box>
     </Box>
-  );
-}
-
-function SchoolProfileSkeleton() {
-  return (
-    <Container maxWidth="lg" aria-label="กำลังโหลดข้อมูลโรงเรียน" sx={{ py: { xs: 4, md: 8 } }}>
-      <Skeleton variant="rounded" height={176} sx={{ mb: 4, borderRadius: 2 }} />
-      <Box
-        sx={{
-          gap: 3,
-          display: 'grid',
-          gridTemplateColumns: { xs: '1fr', md: '320px minmax(0, 1fr)' },
-        }}
-      >
-        <Skeleton variant="rounded" height={390} sx={{ borderRadius: 2 }} />
-        <Skeleton variant="rounded" height={390} sx={{ borderRadius: 2 }} />
-      </Box>
-    </Container>
   );
 }

@@ -12,7 +12,6 @@ import Checkbox from '@mui/material/Checkbox';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 import FormControlLabel from '@mui/material/FormControlLabel';
 
 import { paths } from 'src/routes/paths';
@@ -20,6 +19,7 @@ import { RouterLink } from 'src/routes/components';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import { RiSchoolLine, RiShieldCheckLine } from 'src/components/remix-icon';
 
 import { useAuthContext } from 'src/auth/hooks';
@@ -74,11 +74,7 @@ export function MarketplaceSchoolSetupView({ token }: { token: string }) {
   };
 
   if (loading || validating) {
-    return (
-      <Box sx={{ minHeight: 520, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   const signInHref = `${paths.auth.jwt.signIn}?returnTo=${encodeURIComponent(

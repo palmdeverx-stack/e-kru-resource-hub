@@ -370,10 +370,12 @@ function LandingBannerSlide({ banner }: { banner: MarketplaceLandingBanner }) {
 export function MarketplaceLandingView({
   initialStats,
   memoMetrics,
+  paidMemoTemplate = false,
   memoThumbnail,
 }: {
   initialStats?: PublicStats | null;
   memoThumbnail?: string;
+  paidMemoTemplate?: boolean;
   memoMetrics?: { created_count: number; view_count: number };
 }) {
   const theme = useTheme();
@@ -615,7 +617,7 @@ export function MarketplaceLandingView({
                         alt=""
                         fill
                         priority
-                        sizes="(min-width: 900px) 240px, 190px"
+                        unoptimized
                         style={{ objectFit: 'contain' }}
                       />
                     </Box>
@@ -863,7 +865,7 @@ export function MarketplaceLandingView({
                       src="/assets/mascot/kumi_cute.png"
                       alt=""
                       fill
-                      sizes="(min-width: 900px) 232px, 144px"
+                      unoptimized
                       style={{ objectFit: 'contain' }}
                     />
                   </Box>
@@ -1178,10 +1180,10 @@ export function MarketplaceLandingView({
             </Box>
             <Box sx={{ flex: 1 }}>
               <Typography id="landing-documents-heading" component="h2" variant="h4">
-                {t('documentCreation.title')}
+                {t(paidMemoTemplate ? 'documentCreation.browseTitle' : 'documentCreation.title')}
               </Typography>
               <Typography color="text.secondary" sx={{ mt: 0.75 }}>
-                {t('documentCreation.description')}
+                {t(paidMemoTemplate ? 'documentCreation.browseDescription' : 'documentCreation.description')}
               </Typography>
             </Box>
             <Button
@@ -1202,7 +1204,7 @@ export function MarketplaceLandingView({
               {t('documentCreation.action')}
             </Button>
           </Stack>
-          {!authLoading && (
+          {!authLoading && !paidMemoTemplate && (
             <Box sx={{ mt: 3, maxWidth: 320 }}>
               <DocumentCard
                 item={{
@@ -1997,7 +1999,7 @@ function LandingMascot({ pose, width }: { pose: 'heart' | 'question' | 'thank'; 
         src={`/assets/mascot/kumi_${pose}.png`}
         alt=""
         fill
-        sizes={`${width}px`}
+        unoptimized
         style={{ objectFit: 'contain' }}
       />
     </Box>

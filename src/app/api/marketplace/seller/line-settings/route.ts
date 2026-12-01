@@ -57,18 +57,19 @@ async function loadLineQuota(encryptedAccessToken: string) {
 }
 
 async function findSeller(caller: Caller) {
+  if (caller.role === 'master_admin') {
+    const result = await provisionEkruSystemSeller(caller.sub);
+    if (result.error) throw result.error;
+    return result.data;
+  }
+
   const { data: seller, error } = await supabaseAdmin
     .from('marketplace_sellers')
     .select('id, display_name, status')
     .eq('owner_id', caller.sub)
     .maybeSingle();
   if (error) throw error;
-  if (seller || (caller.role !== 'master_admin' && caller.role !== 'marketplace_admin'))
-    return seller;
-
-  const result = await provisionEkruSystemSeller(caller.sub);
-  if (result.error) throw result.error;
-  return result.data;
+  return seller;
 }
 
 function sellerLineAccessError(access: SellerLineFeatureAccess) {

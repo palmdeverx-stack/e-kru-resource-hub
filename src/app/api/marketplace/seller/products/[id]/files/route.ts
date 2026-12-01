@@ -11,7 +11,7 @@ import { scanBufferForMalware, MalwareScannerUnavailableError } from 'src/lib/ma
 
 import { refreshedFiles } from 'src/sections/marketplace/seller/server/product-media';
 import { removeProductFiles } from 'src/sections/marketplace/seller/server/product-file-storage';
-import { ownedProduct, ownedSellerId } from 'src/sections/marketplace/seller/server/owned-seller';
+import { ownedProduct, managedProductSeller } from 'src/sections/marketplace/seller/server/owned-seller';
 
 const BUCKET = 'marketplace-product-files';
 const MAX_SIZE = 4 * 1024 * 1024;
@@ -53,10 +53,10 @@ export async function POST(request: Request, { params }: Context) {
     return NextResponse.json({ message: 'อัปโหลดไฟล์บ่อยเกินไป' }, { status: 429 });
   }
 
-  const seller = await ownedSellerId(caller.sub);
+  const { id: productId } = await params;
+  const seller = await managedProductSeller(caller, productId);
   if (!seller) return NextResponse.json({ message: 'ไม่พบร้านค้า' }, { status: 404 });
 
-  const { id: productId } = await params;
   const product = await ownedProduct(productId, seller.id);
   if (!product) return NextResponse.json({ message: 'ไม่พบสินค้า' }, { status: 404 });
 

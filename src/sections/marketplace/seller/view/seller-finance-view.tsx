@@ -18,18 +18,18 @@ import Divider from '@mui/material/Divider';
 import TableRow from '@mui/material/TableRow';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableHead from '@mui/material/TableHead';
 import Container from '@mui/material/Container';
+import TableHead from '@mui/material/TableHead';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
 import TableContainer from '@mui/material/TableContainer';
-import TablePagination from '@mui/material/TablePagination';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
+import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
 import {
   RiEyeLine,
   RiTimeLine,
@@ -276,11 +276,7 @@ export function MarketplaceSellerFinanceView({
   );
 
   if (loading) {
-    return (
-      <Box sx={{ minHeight: 480, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   const selectedEntries = selectedPayout
@@ -668,7 +664,7 @@ export function MarketplaceSellerFinanceView({
 
             <TableContainer>
               <Table sx={{ minWidth: canViewPaymentTransactions ? 1320 : 1120 }}>
-                <TableHead>
+                <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
                   <TableRow>
                     <TableCell> {tx('วันที่')} </TableCell>
                     <TableCell> {tx('คำสั่งซื้อ')} </TableCell>
@@ -801,7 +797,7 @@ export function MarketplaceSellerFinanceView({
                 </TableBody>
               </Table>
             </TableContainer>
-            <TablePagination
+            <TablePaginationCustom
               component="div"
               count={salesOrders.length}
               page={salesPage}

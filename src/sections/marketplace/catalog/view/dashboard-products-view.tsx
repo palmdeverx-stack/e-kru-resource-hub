@@ -26,6 +26,7 @@ import { useRouter, useSearchParams } from 'src/routes/hooks';
 
 import { useTranslate } from 'src/locales';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiApps2Line,
   RiSearchLine,
@@ -389,7 +390,7 @@ export function MarketplaceDashboardProductsView() {
 
         {loading && !products.length ? (
           <Box sx={{ py: 12, display: 'grid', placeItems: 'center' }}>
-            <CircularProgress />
+            <SplashScreen />
           </Box>
         ) : displayedProducts.length ? (
           <Box sx={{ minHeight: 360, position: 'relative' }}>

@@ -17,6 +17,7 @@ import { verifyAppToken, ACCESS_TOKEN_COOKIE, isActiveTokenAccount } from 'src/l
 
 import { RiCloseLine, RiSearchLine, RiFileTextLine } from 'src/components/remix-icon';
 
+import { getPaidDocumentTemplates } from '../server/document-unlock';
 import { DocumentCollection } from '../components/document-collection';
 import { DocumentNavigationButton } from '../components/document-navigation-button';
 import { getDocumentExamples, documentThumbnailPath, requestDocumentCatalog } from '../server/document-catalog';
@@ -79,7 +80,10 @@ export async function MarketplaceDocumentsView({
   const page = Number.isInteger(requested) && requested >= 1 ? Math.min(requested, 1000) : 1;
   const namespace = caller.role === 'marketplace_user' ? 'marketplace_users' : 'app_users';
   const base = new URL(process.env.NEXT_PUBLIC_EKRU_URL || 'https://e-kru.com');
-  const highlights = examples ? await getDocumentExamples().catch(() => null) : null;
+  const [highlights, paidTemplates] = await Promise.all([
+    examples ? getDocumentExamples().catch(() => null) : null,
+    examples ? getPaidDocumentTemplates(caller.sub).catch(() => []) : [],
+  ]);
   const catalog = highlights
     ? { templates: highlights.templates, items: [], hasMore: false }
     : await getCatalog(base, `${namespace}:${caller.sub}`, page, !examples).catch(() => undefined);
@@ -89,7 +93,25 @@ export async function MarketplaceDocumentsView({
   const table = query.view === 'table';
   const search = examples && typeof query.q === 'string' ? query.q.trim().slice(0, 200) : '';
   const keyword = search.toLocaleLowerCase('th');
-  const templates = (examples ? (catalog?.templates ?? []) : []).filter(({ name, description }) =>
+  const paidSlugs = new Set(paidTemplates.map(({ document_template_slug }) => document_template_slug));
+  const templates = (
+    examples
+      ? [
+          ...(catalog?.templates ?? [])
+            .filter(({ slug }) => !paidSlugs.has(slug))
+            .map((template) => ({ ...template, purchase: null })),
+          ...paidTemplates
+            .filter((product) => product.owned || product.forSale)
+            .map((product) => ({
+              slug: product.document_template_slug as string,
+              name: product.title,
+              description: product.short_description,
+              thumbnail_id: null,
+              purchase: product,
+            })),
+        ]
+      : []
+  ).filter(({ name, description }) =>
     [name, description].filter(Boolean).join(' ').toLocaleLowerCase('th').includes(keyword)
   );
   const templatePageCount = Math.max(1, Math.ceil(templates.length / TEMPLATES_PER_PAGE));
@@ -138,7 +160,7 @@ export async function MarketplaceDocumentsView({
           <Typography component="h1" variant="h3">
             {examples ? 'เอกสารตัวอย่าง' : 'เอกสารของฉัน'}
           </Typography>
-          {catalog && (
+          {(catalog || templates.length > 0) && (
             <Stack
               direction="row"
               role="group"
@@ -174,7 +196,7 @@ export async function MarketplaceDocumentsView({
             </Stack>
           )}
         </Stack>
-        {catalog ? (
+        {catalog || templates.length > 0 ? (
           examples ? (
             <Stack spacing={2}>
               <Stack
@@ -196,11 +218,10 @@ export async function MarketplaceDocumentsView({
                   <TextField
                     key={search}
                     name="q"
-                    size="small"
-                    label="ค้นหาแม่แบบ"
+                    placeholder="ค้นหาแม่แบบ"
                     defaultValue={search}
                     slotProps={{
-                      htmlInput: { maxLength: 200 },
+                      htmlInput: { 'aria-label': 'ค้นหาแม่แบบ', maxLength: 200 },
                       input: {
                         startAdornment: (
                           <InputAdornment position="start" aria-hidden="true">
@@ -243,15 +264,21 @@ export async function MarketplaceDocumentsView({
                 badge="แม่แบบกลาง"
                 action="ใช้แม่แบบ"
                 opensNewTab
-                empty={search ? 'ไม่พบแม่แบบที่ตรงกับคำค้นหา' : 'ยังไม่มีแม่แบบที่เปิดให้ใช้ฟรี'}
+                empty={search ? 'ไม่พบแม่แบบที่ตรงกับคำค้นหา' : 'ยังไม่มีแม่แบบเอกสารที่เปิดให้ใช้งาน'}
                 items={templates.slice(templateOffset).map((template) => {
                   const metrics = metricsBySlug.get(template.slug);
-                  const thumbnail = documentThumbnailPath(template.slug, template.thumbnail_id);
+                  const thumbnail = template.purchase?.cover_url ??
+                    documentThumbnailPath(template.slug, template.thumbnail_id);
+                  const buy = template.purchase && !template.purchase.owned ? template.purchase : null;
                   return {
                     key: template.slug,
                     title: template.name,
                     description: template.description,
-                    href: editorLink({ template: template.slug }),
+                    href: buy ? paths.marketplace.product(buy.id) : editorLink({ template: template.slug }),
+                    action: buy
+                      ? `ซื้อแม่แบบ ${new Intl.NumberFormat('th-TH', { style: 'currency', currency: buy.currency || 'THB', maximumFractionDigits: 2 }).format(Number(buy.price))}`
+                      : undefined,
+                    opensNewTab: buy ? false : undefined,
                     preview: thumbnail
                       ? { src: thumbnail, alt: `ภาพปก ${template.name}`, uploaded: true }
                       : undefined,
@@ -273,12 +300,12 @@ export async function MarketplaceDocumentsView({
                 badge="เอกสารส่วนตัว"
                 action="เปิดเอกสาร"
                 empty="ยังไม่มีเอกสารในหน้านี้"
-                items={catalog.items.map((item) => ({
+                items={(catalog?.items ?? []).map((item) => ({
                   key: item.id,
                   title: item.title,
                   description: [
                     item.template_name ??
-                      catalog.templates.find(({ slug }) => slug === item.template_slug)?.name,
+                      catalog?.templates.find(({ slug }) => slug === item.template_slug)?.name,
                     `แก้ไขล่าสุด ${formatDate.format(new Date(item.updated_at))}`,
                   ]
                     .filter(Boolean)
@@ -286,7 +313,7 @@ export async function MarketplaceDocumentsView({
                   href: editorLink({ id: item.id }),
                 }))}
               />
-              {(page > 1 || (catalog.hasMore && page < 1000)) && (
+              {(page > 1 || (catalog?.hasMore && page < 1000)) && (
                 <Stack
                   component="nav"
                   aria-label="แบ่งหน้าเอกสารที่บันทึก"
@@ -302,7 +329,7 @@ export async function MarketplaceDocumentsView({
                   <Typography variant="body2" color="text.secondary">
                     หน้า {page}
                   </Typography>
-                  {catalog.hasMore && page < 1000 && (
+                  {catalog?.hasMore && page < 1000 && (
                     <DocumentNavigationButton href={listLink(page + 1)}>
                       หน้าถัดไป
                     </DocumentNavigationButton>

@@ -42,6 +42,12 @@ export async function POST(request: Request) {
     p_name: name,
   });
   if (error) {
+    if (['PGRST202', '42883', '42703'].includes(error.code ?? '')) {
+      return NextResponse.json(
+        { message: 'ฐานข้อมูลยังไม่ได้ติดตั้งระบบเพิ่มหมวดหมู่ กรุณาแจ้งผู้ดูแลระบบ' },
+        { status: 503 }
+      );
+    }
     const status = error.code === '42501' ? 403 : error.code === '23514' ? 409 : 500;
     return NextResponse.json(
       {

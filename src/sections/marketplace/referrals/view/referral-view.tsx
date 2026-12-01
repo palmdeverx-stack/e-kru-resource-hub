@@ -21,15 +21,16 @@ import Table from '@mui/material/Table';
 import Button from '@mui/material/Button';
 import TableRow from '@mui/material/TableRow';
 import Container from '@mui/material/Container';
+import TableHead from '@mui/material/TableHead';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import TableContainer from '@mui/material/TableContainer';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiLink,
   RiCheckLine,
@@ -114,11 +115,7 @@ export function MarketplaceReferralView() {
     );
   }
   if (!data)
-    return (
-      <Box sx={{ py: 8, textAlign: 'center', mt: 3 }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   if (!data.enabled) {
     return (
       <Container maxWidth={false} sx={{ py: { xs: 5, md: 8 } }}>
@@ -322,6 +319,13 @@ export function MarketplaceReferralView() {
         {data.rewards.length ? (
           <TableContainer>
             <Table aria-label="ประวัติรางวัลจากการแนะนำ">
+              <TableHead sx={{ '& .MuiTableCell-head': { height: 52 } }}>
+                <TableRow>
+                  <TableCell>คำสั่งซื้อ</TableCell>
+                  <TableCell align="right">รางวัล</TableCell>
+                  <TableCell align="right">สถานะ</TableCell>
+                </TableRow>
+              </TableHead>
               <TableBody>
                 {data.rewards.map((reward) => (
                   <TableRow key={reward.id}>

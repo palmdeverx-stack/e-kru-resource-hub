@@ -101,10 +101,22 @@ test('order data is restricted to active Super Admin sessions', async () => {
 
 test('validates filters before reading orders', async () => {
   const api = setup();
-  for (const params of ['?status=unknown', '?page=-1', '?page=2.5', '?id=invalid']) {
+  for (const params of ['?status=unknown', '?page=-1', '?page=2.5', '?id=invalid', '?limit=50']) {
     assert.equal((await api.get(params)).status, 400);
   }
   assert.deepEqual(api.calls, []);
+});
+
+test('uses the selected page size for both orders and filtered search', async () => {
+  const api = setup();
+  assert.equal((await api.get('?page=1&limit=10')).status, 200);
+  assert.ok(api.calls.some(([name, start, end]) => name === 'range' && start === 10 && end === 19));
+
+  const ids = Array.from({ length: 25 }, (_, index) => `order-${index}`);
+  const searchApi = setup({ searchResult: { ids, total: 30 } });
+  assert.equal((await searchApi.get('?page=1&limit=10&search=order')).status, 200);
+  assert.equal(searchApi.calls.find(([name]) => name === 'search_marketplace_admin_orders')[1].p_offset, 10);
+  assert.deepEqual(searchApi.calls.find(([name]) => name === 'in')[2], ids.slice(0, 10));
 });
 
 test('returns bounded results and applies status and order ID filters', async () => {

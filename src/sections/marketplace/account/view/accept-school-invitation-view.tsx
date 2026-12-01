@@ -9,7 +9,6 @@ import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
 import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
 
 import { paths } from 'src/routes/paths';
 import { RouterLink } from 'src/routes/components';
@@ -17,6 +16,7 @@ import { useSearchParams } from 'src/routes/hooks';
 
 import { getSupabaseBrowserClient } from 'src/lib/supabase-browser';
 
+import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiSchoolLine,
   RiLoginBoxLine,
@@ -115,11 +115,7 @@ export function AcceptSchoolInvitationView() {
   };
 
   if (loading || (!authenticated && status !== 'invalid')) {
-    return (
-      <Box sx={{ minHeight: '70vh', display: 'grid', placeItems: 'center' }}>
-        <CircularProgress />
-      </Box>
-    );
+    return <SplashScreen />;
   }
 
   const isAccepted = status === 'accepted';
