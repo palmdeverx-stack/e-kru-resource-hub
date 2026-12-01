@@ -69,9 +69,12 @@ import {
   RiMoneyDollarCircleLine,
 } from 'src/components/remix-icon';
 
+import { useAuthContext } from 'src/auth/hooks';
+
 import { getProducts } from '../../shared/api';
 import { useNearViewport } from '../hooks/use-near-viewport';
 import { MarketplaceProductCard } from '../../shared/product-card';
+import { DocumentCard } from '../../account/components/document-card';
 
 type LandingCategory = {
   id: string;
@@ -364,15 +367,28 @@ function LandingBannerSlide({ banner }: { banner: MarketplaceLandingBanner }) {
   );
 }
 
-export function MarketplaceLandingView({ initialStats }: { initialStats?: PublicStats | null }) {
+export function MarketplaceLandingView({
+  initialStats,
+  memoMetrics,
+  memoThumbnail,
+}: {
+  initialStats?: PublicStats | null;
+  memoThumbnail?: string;
+  memoMetrics?: { created_count: number; view_count: number };
+}) {
   const theme = useTheme();
   const { t, currentLang } = useTranslate('marketplace');
+  const { authenticated, loading: authLoading } = useAuthContext();
+  const documentExamplesPath = paths.marketplace.dashboardDocumentExamples;
+  const getDocumentHref = (path: string) =>
+    authenticated ? path : `${paths.auth.jwt.signIn}?returnTo=${encodeURIComponent(path)}`;
+  const memoExamplesPath = `${documentExamplesPath}?${new URLSearchParams({ q: 'บันทึกข้อความ' })}`;
   const formatCount = (value: number) =>
     new Intl.NumberFormat(currentLang.numberFormat.code).format(value);
   const categoriesSection = useNearViewport();
   const reviewsSection = useNearViewport();
   const {
-    data: publicStats,
+    data: queriedStats,
     isError: statsError,
     refetch: retryStats,
   } = useQuery({
@@ -381,9 +397,19 @@ export function MarketplaceLandingView({ initialStats }: { initialStats?: Public
     initialDataUpdatedAt: initialStats?.updatedAt
       ? new Date(initialStats.updatedAt).getTime()
       : undefined,
-    queryFn: () => fetchLandingData<PublicStats>('public-stats'),
+    queryFn: async () => {
+      const response = await fetch('/api/marketplace/public-stats', { cache: 'reload' });
+      if (!response.ok) throw new Error('Failed to load public stats');
+      return response.json() as Promise<PublicStats>;
+    },
+    refetchOnWindowFocus: true,
     staleTime: 5 * 60_000,
   });
+  const publicStats =
+    initialStats &&
+    (!queriedStats || (initialStats.updatedAt ?? '') > (queriedStats.updatedAt ?? ''))
+      ? initialStats
+      : queriedStats;
   const { data: officialProducts = [], isPending: officialProductsLoading } = useQuery({
     queryKey: ['landing', 'official-products', OFFICIAL_PRODUCT_LIMIT],
     queryFn: async () =>
@@ -1119,6 +1145,90 @@ export function MarketplaceLandingView({ initialStats }: { initialStats?: Public
             })}
           </Grid>
         </Stack>
+      </Container>
+
+      <Container
+        component="section"
+        aria-labelledby="landing-documents-heading"
+        maxWidth="lg"
+        sx={{ py: { xs: 3, md: 4 } }}
+      >
+        <Card
+          variant="outlined"
+          sx={{ p: { xs: 3, md: 4 }, bgcolor: 'background.neutral', borderRadius: 4 }}
+        >
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            spacing={{ xs: 2, md: 3 }}
+            alignItems={{ md: 'center' }}
+          >
+            <Box
+              sx={{
+                width: 56,
+                height: 56,
+                flexShrink: 0,
+                display: 'grid',
+                placeItems: 'center',
+                borderRadius: 2,
+                color: 'primary.main',
+                bgcolor: 'primary.lighter',
+              }}
+            >
+              <RiDraftLine size={28} aria-hidden="true" />
+            </Box>
+            <Box sx={{ flex: 1 }}>
+              <Typography id="landing-documents-heading" component="h2" variant="h4">
+                {t('documentCreation.title')}
+              </Typography>
+              <Typography color="text.secondary" sx={{ mt: 0.75 }}>
+                {t('documentCreation.description')}
+              </Typography>
+            </Box>
+            <Button
+              component={RouterLink}
+              href={getDocumentHref(documentExamplesPath)}
+              disabled={authLoading}
+              prefetch={false}
+              variant="contained"
+              color="primary"
+              size="large"
+              endIcon={<RiArrowRightLine />}
+              sx={{
+                flexShrink: 0,
+                borderRadius: 999,
+                alignSelf: { xs: 'flex-start', md: 'center' },
+              }}
+            >
+              {t('documentCreation.action')}
+            </Button>
+          </Stack>
+          {!authLoading && (
+            <Box sx={{ mt: 3, maxWidth: 320 }}>
+              <DocumentCard
+                item={{
+                  title: t('documentCreation.memo.title'),
+                  description: t('documentCreation.memo.description'),
+                  href: getDocumentHref(memoExamplesPath),
+                }}
+                badge={t('documentCreation.previewLabel')}
+                action={t('documentCreation.viewTemplate')}
+                preview={{
+                  src: memoThumbnail ?? '/assets/document-previews/memo.webp',
+                  uploaded: Boolean(memoThumbnail),
+                  alt: `${t('documentCreation.previewLabel')} ${t('documentCreation.memo.title')}`,
+                }}
+                metrics={{
+                  created: t('documentCreation.createdCount', {
+                    value: formatCount(memoMetrics?.created_count ?? 0),
+                  }),
+                  views: t('documentCreation.viewCount', {
+                    value: formatCount(memoMetrics?.view_count ?? 0),
+                  }),
+                }}
+              />
+            </Box>
+          )}
+        </Card>
       </Container>
 
       <Container ref={categoriesSection.ref} maxWidth="lg" sx={{ py: { xs: 5, md: 7 } }}>

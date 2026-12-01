@@ -55,6 +55,21 @@ export async function getMarketplaceShippingConfig(
   };
 }
 
+export async function getCatalogShippingVisibility() {
+  const config = await getMarketplaceShippingConfig();
+  let officialSellerIds: string[] = [];
+  if (!config.enabled && config.officialEnabled) {
+    const { data } = await supabaseAdmin
+      .from('marketplace_sellers')
+      .select('id')
+      .eq('owner_role', 'master_admin')
+      .eq('status', 'active');
+    officialSellerIds = (data ?? []).map(({ id }) => id);
+  }
+
+  return { enabled: config.enabled, officialSellerIds };
+}
+
 export async function requireMarketplaceShippingEnabled() {
   const config = await getMarketplaceShippingConfig();
   if (!config.enabled) throw new Error('ระบบจัดส่งยังไม่เปิดใช้งาน');

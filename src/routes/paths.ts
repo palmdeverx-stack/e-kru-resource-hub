@@ -57,6 +57,8 @@ export const paths = {
     dashboard: '/dashboard',
     dashboardProducts: '/dashboard/products',
     dashboardCart: '/dashboard/cart',
+    dashboardDocuments: '/dashboard/documents',
+    dashboardDocumentExamples: '/dashboard/documents/examples',
     dashboardCheckout: '/dashboard/checkout',
     dashboardPayment: (id: string) => `/dashboard/payment/${id}`,
     dashboardCheckoutSuccess: '/dashboard/checkout/success',

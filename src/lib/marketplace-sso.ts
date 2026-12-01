@@ -12,10 +12,15 @@ export function ssoConfig() {
   const secret = process.env.MARKETPLACE_SSO_SECRET;
   const callback = new URL(process.env.EKRU_SSO_CALLBACK_URL || 'https://invalid.local');
   const base = new URL(process.env.NEXT_PUBLIC_EKRU_URL || 'https://invalid.local');
+  const loopbackCallback =
+    process.env.NODE_ENV === 'development' &&
+    callback.protocol === 'http:' &&
+    ['localhost', '127.0.0.1'].includes(callback.hostname) &&
+    callback.pathname === '/auth/marketplace/callback';
   if (
     !secret ||
     secret.length < 32 ||
-    callback.protocol !== 'https:' ||
+    (callback.protocol !== 'https:' && !loopbackCallback) ||
     callback.origin !== base.origin ||
     callback.hostname === 'invalid.local' ||
     callback.username ||

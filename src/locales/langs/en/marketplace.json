@@ -447,8 +447,8 @@
     "pendingTasks": "{{formattedCount}} pending tasks"
   },
   "seo": {
-    "title": "E-KRU | Teaching Resources, Worksheets & Lesson Plans",
-    "description": "Discover, buy, and sell teaching resources on E-KRU. Explore worksheets, lesson plans, quizzes, and learning materials created by teachers for your classroom."
+    "title": "E-KRU | Teaching Resources & Free Document Templates",
+    "description": "Browse teacher-made worksheets and lesson plans on E-KRU, or create a free document from a memo template, edit it, and save it as your own."
   },
   "actions": {
     "browse": "Browse teaching resources",
@@ -462,6 +462,19 @@
     "retry": "Retry",
     "stats": "Unable to load statistics",
     "contact": "Unable to load contact information"
+  },
+  "documentCreation": {
+    "title": "Create documents for free",
+    "description": "Choose a template, such as a memo, then edit and save it as your own document in E-KRU.",
+    "action": "Browse document templates",
+    "previewLabel": "Sample document",
+    "viewTemplate": "View template",
+    "createdCount": "{{value}} created",
+    "viewCount": "{{value}} views",
+    "memo": {
+      "title": "Memo",
+      "description": "An internal school memo template for proposals, approval requests, and activity reports."
+    }
   },
   "landingLabels": {
     "benefits": "FOR EDUCATORS",

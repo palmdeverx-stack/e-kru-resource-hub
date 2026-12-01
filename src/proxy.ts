@@ -147,7 +147,11 @@ export async function proxy(request: NextRequest) {
       (prefix) =>
         request.nextUrl.pathname === prefix || request.nextUrl.pathname.startsWith(`${prefix}/`)
     );
-    if (isApiPath && !isAllowedMarketplaceApi) {
+    const isSsoAuthorize =
+      (request.nextUrl.pathname === '/api/sso/authorize' ||
+        request.nextUrl.pathname === '/api/sso/authorize/') &&
+      request.method === 'GET';
+    if (isApiPath && !isAllowedMarketplaceApi && !isSsoAuthorize) {
       return noIndex(
         NextResponse.json(
           {

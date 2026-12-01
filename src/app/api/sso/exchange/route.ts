@@ -59,6 +59,7 @@ export async function POST(request: Request) {
         account_type: table,
         user_id: user.id,
         auth_user_id: user.auth_user_id ?? null,
+        auth_project_origin: new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin,
         first_name: user.first_name,
         last_name: user.last_name,
         // Identity only. E-KRU must resolve its own memberships, roles and entitlements.

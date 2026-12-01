@@ -4,7 +4,7 @@ import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { requireAuthenticated } from 'src/lib/auth-token';
 import { rejectCrossSiteMutation } from 'src/lib/request-security';
 
-import { getMarketplaceShippingConfig } from 'src/sections/marketplace/shipping/server/config';
+import { getCatalogShippingVisibility } from 'src/sections/marketplace/shipping/server/config';
 import { provisionEkruSystemSeller } from 'src/sections/marketplace/seller/server/system-seller';
 import { withPublicSystemStoreFlag } from 'src/sections/marketplace/seller/server/public-seller';
 import {
@@ -163,22 +163,10 @@ export async function GET(request: Request) {
       });
     }
   }
-  const [sellerToolsVisible, shippingConfig] = await Promise.all([
+  const [sellerToolsVisible, shipping] = await Promise.all([
     mine ? Promise.resolve(true) : canViewSellerTools(caller?.sub),
-    mine
-      ? Promise.resolve({ enabled: true, officialEnabled: false })
-      : getMarketplaceShippingConfig(),
+    mine ? Promise.resolve({ enabled: true, officialSellerIds: [] }) : getCatalogShippingVisibility(),
   ]);
-  const shippingEnabled = shippingConfig.enabled;
-  let shippingOfficialSellerIds: string[] = [];
-  if (!shippingEnabled && shippingConfig.officialEnabled) {
-    const { data: shippingOfficialSellers } = await supabaseAdmin
-      .from('marketplace_sellers')
-      .select('id')
-      .eq('owner_role', 'master_admin')
-      .eq('status', 'active');
-    shippingOfficialSellerIds = (shippingOfficialSellers ?? []).map((seller) => seller.id);
-  }
 
   let officialSellerIds: string[] | null = null;
   if (!mine && (official || excludeOfficial)) {
@@ -282,9 +270,9 @@ export async function GET(request: Request) {
   if (!mine) query = query.eq('seller.status', 'active').eq('seller.is_hidden', false);
   if (mine && mineStatus) query = query.eq('status', mineStatus);
   if (!mine && !sellerToolsVisible) query = query.neq('category', SELLER_TOOLS_CATEGORY);
-  if (!mine && !shippingEnabled) {
-    query = shippingOfficialSellerIds.length
-      ? query.or(`resource_type.neq.physical,seller_id.in.(${shippingOfficialSellerIds.join(',')})`)
+  if (!mine && !shipping.enabled) {
+    query = shipping.officialSellerIds.length
+      ? query.or(`resource_type.neq.physical,seller_id.in.(${shipping.officialSellerIds.join(',')})`)
       : query.neq('resource_type', 'physical');
   }
   if (officialSellerIds?.length) {

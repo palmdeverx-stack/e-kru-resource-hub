@@ -24,6 +24,7 @@ import {
   RiReceiptLine,
   RiLogoutBoxLine,
   RiDashboardLine,
+  RiFilePaper2Line,
 } from 'src/components/remix-icon';
 
 import { signOut } from 'src/auth/context/jwt';
@@ -33,6 +34,7 @@ const memberMenuItems = [
   { label: 'สินค้าทั้งหมด', href: '/products', icon: RiSearchLine },
   { label: 'ภาพรวมบัญชี', href: '/dashboard', icon: RiDashboardLine },
   { label: 'รายการซื้อ', href: '/dashboard/purchases', icon: RiReceiptLine },
+  { label: 'เอกสารของฉัน', href: '/dashboard/documents', icon: RiFilePaper2Line },
   { label: 'ศูนย์ผู้ขาย', href: '/dashboard/seller', icon: RiStore2Line },
 ] as const;
 

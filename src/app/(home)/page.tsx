@@ -13,6 +13,7 @@ import {
   MARKETPLACE_SEO_KEYWORDS,
   MARKETPLACE_BRAND_ALIASES,
 } from 'src/sections/marketplace/seo/keywords';
+import { documentThumbnailPath, getDocumentHighlights } from 'src/sections/marketplace/account/server/document-catalog';
 
 // ----------------------------------------------------------------------
 
@@ -47,11 +48,18 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const [lang, { t }, publicStats] = await Promise.all([
+  const [lang, { t }, publicStats, documentHighlights] = await Promise.all([
     detectLanguage(),
     getServerTranslations('marketplace'),
     getPublicMarketplaceStats().catch(() => null),
+    getDocumentHighlights().catch(() => null),
   ]);
+  const memoTemplate =
+    documentHighlights?.templates?.find(({ slug }) => slug === 'internal-memo') ??
+    documentHighlights?.templates?.find(({ slug }) => slug === 'memo');
+  const memoMetrics = documentHighlights?.metrics.find(
+    ({ slug }) => slug === (memoTemplate?.slug ?? 'internal-memo')
+  );
   const siteUrl = absoluteMarketplaceUrl('/');
   const searchUrlTemplate = `${siteUrl.replace(/\/$/, '')}/products?q={search_term_string}`;
   const structuredData = {
@@ -102,7 +110,13 @@ export default async function Page() {
           __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
         }}
       />
-      <MarketplaceLandingView initialStats={publicStats} />
+      <MarketplaceLandingView
+        initialStats={publicStats}
+        memoMetrics={memoMetrics}
+        memoThumbnail={
+          memoTemplate && documentThumbnailPath(memoTemplate.slug, memoTemplate.thumbnail_id)
+        }
+      />
     </>
   );
 }

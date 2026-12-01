@@ -41,7 +41,7 @@ function catalog({ databaseError = null, officialSellerIds = ['official-seller']
     'src/lib/auth-token': { requireAuthenticated: () => null },
     'src/lib/supabase-admin': { supabaseAdmin: database },
     'src/lib/request-security': {},
-    'src/sections/marketplace/shipping/server/config': { getMarketplaceShippingConfig: async () => ({ enabled: false, officialEnabled: false }) },
+    'src/sections/marketplace/shipping/server/config': { getCatalogShippingVisibility: async () => ({ enabled: false, officialSellerIds: [] }) },
     'src/sections/marketplace/seller/server/system-seller': {},
     'src/sections/marketplace/seller/server/public-seller': { withPublicSystemStoreFlag: seller => { const { owner_role, ...rest } = seller; return { ...rest, is_system_store: owner_role === 'master_admin' }; } },
     'src/sections/marketplace/seller/server/seller-tools-access': { canViewSellerTools: async () => false, SELLER_TOOLS_CATEGORY: 'seller-tools' },

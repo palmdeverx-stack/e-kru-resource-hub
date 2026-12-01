@@ -13,6 +13,9 @@ export const MARKETPLACE_SEO_KEYWORDS = [
   'แผนการสอน',
   'ใบงาน',
   'แบบทดสอบ',
+  'แม่แบบเอกสารฟรี',
+  'บันทึกข้อความ',
+  'free document templates',
   'ตลาดสื่อการสอน',
   'Marketplace การศึกษา',
 ];

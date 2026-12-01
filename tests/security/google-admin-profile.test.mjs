@@ -22,14 +22,14 @@ function fixture({ role = 'master_admin', suspended = false, verified = true, up
         const accounts = [...linkedRoles.map((linkedRole) => ({ ...user, id: 'other', role: linkedRole })), user];
         const query = { select: () => query, eq: () => query,
           in: (_field, values) => { selectedRoles = values; return query; },
-          limit: async (count) => ({ data: accounts.slice(0, count) }),
+          limit: async (count) => ({ data: (selectedRoles.length ? accounts.filter(account => selectedRoles.includes(account.role)) : accounts).slice(0, count) }),
           update: data => { patch = data; return query; },
           maybeSingle: async () => {
             if (table === 'app_users') {
               const matching = accounts.filter(account => selectedRoles.includes(account.role));
               return matching.length === 1 ? { data: matching[0] } : { data: null };
             }
-            return { data: table === 'schools' ? { is_active: true } : linkedRoles.length ? { ...user, role: 'marketplace_user' } : null };
+            return { data: table === 'schools' ? { is_active: true } : linkedRoles.length ? { ...user, id: 'buyer', role: 'marketplace_user', avatar_url: 'https://example.test/avatar.png' } : null };
           },
           then: resolve => { if (patch) writes.push(patch); resolve({ error: updateError ? { message: 'failed' } : null }); },
         }; return query;
@@ -103,3 +103,18 @@ for (const [linkedRoles, authRole] of [
     assert.equal(auth.pins.length + auth.signed.length + auth.writes.length, 0);
   });
 }
+
+test('ambiguous teacher profiles reuse the verified Marketplace account', async () => {
+  const auth = fixture({ role: 'teacher', linkedRoles: ['teacher'], authRole: 'teacher' });
+  const response = await auth.run();
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).user.id, 'buyer');
+  assert.equal(auth.signed[0].role, 'marketplace_user');
+  assert.equal(auth.pins.length + auth.writes.length, 0);
+});
+
+test('fallback still rejects a suspended Marketplace account', async () => {
+  const auth = fixture({ role: 'teacher', linkedRoles: ['teacher'], authRole: 'teacher', suspended: true });
+  assert.equal((await auth.run()).status, 403);
+  assert.equal(auth.signed.length, 0);
+});

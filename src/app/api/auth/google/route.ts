@@ -153,27 +153,36 @@ async function handleGoogleSignIn(request: Request) {
   }
 
   const marketplaceUserByAuth = marketplaceAccount.data;
-  let appUserByAuth = appAccounts.data[0];
+  let appUserByAuth: (typeof appAccounts.data)[number] | undefined = appAccounts.data[0];
   if (appAccounts.data.length > 1) {
-    // app_metadata is managed by the server. Resolve only a unique role match
-    // within the verified identity and never fall back to a Marketplace account.
+    // Resolve staff roles only from server-managed metadata and verified Auth links.
     const role = authUser.app_metadata?.role;
     const matchingRoles = role === 'super_admin' ? ['master_admin', 'marketplace_admin'] : [role];
     const matchingAccount =
-      typeof role === 'string' &&
-      (await supabaseAdmin
+      typeof role === 'string' && role !== 'marketplace_user'
+        ? await supabaseAdmin
         .from('app_users')
         .select('*')
         .eq('auth_user_id', authUser.id)
         .in('role', matchingRoles)
-        .maybeSingle());
-    if (!matchingAccount || matchingAccount.error || !matchingAccount.data) {
+        .limit(2)
+        : null;
+    if (matchingAccount?.error) {
+      return NextResponse.json({ message: 'ตรวจสอบบัญชีที่เชื่อมกับ Google ไม่สำเร็จ' }, { status: 500 });
+    }
+
+    const canUseMarketplace =
+      marketplaceUserByAuth && ['marketplace_user', 'teacher', 'student'].includes(role);
+    if (matchingAccount?.data?.length === 1) {
+      appUserByAuth = matchingAccount.data[0];
+    } else if (canUseMarketplace) {
+      appUserByAuth = undefined;
+    } else {
       return NextResponse.json(
         { message: 'พบบัญชี E-KRU หลายรายการที่เชื่อมกับ Google กรุณาติดต่อผู้ดูแลระบบ' },
         { status: 409 }
       );
     }
-    appUserByAuth = matchingAccount.data;
   }
 
   if (appUserByAuth) {

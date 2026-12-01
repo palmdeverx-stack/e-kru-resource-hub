@@ -95,6 +95,22 @@ const memberNavData: NavSectionProps['data'] = [
         icon: <RiReceiptLine />,
       },
       {
+        title: 'เอกสาร',
+        path: paths.marketplace.dashboardDocuments,
+        icon: <RiFilePaper2Line />,
+        children: [
+          {
+            title: 'เอกสารของฉัน',
+            path: paths.marketplace.dashboardDocuments,
+            deepMatch: false,
+          },
+          {
+            title: 'เอกสารตัวอย่าง',
+            path: paths.marketplace.dashboardDocumentExamples,
+          },
+        ],
+      },
+      {
         title: 'แอปและสิทธิ์ของฉัน',
         path: '/dashboard/my-apps',
         icon: <RiRocketLine />,

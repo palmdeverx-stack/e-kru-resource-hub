@@ -12,15 +12,19 @@ function load(file, mocks) {
   return exports;
 }
 
-function statsFixture(failedTable) {
+function statsFixture(failedTable, shipping = { enabled: false, officialSellerIds: [] }) {
   const counts = { app_users: 12, marketplace_products: 24, schools: 4, marketplace_users: 65, marketplace_sellers: 3, marketplace_orders: 8 };
   const filters = [];
   const helper = load('src/sections/marketplace/catalog/server/public-stats.ts', {
     'next/cache': { unstable_cache: fn => fn },
+    'src/sections/marketplace/shipping/server/config': { getCatalogShippingVisibility: async () => shipping },
+    'src/sections/marketplace/seller/server/seller-tools-access': { SELLER_TOOLS_CATEGORY: 'เครื่องมือผู้ขาย' },
     'src/lib/supabase-admin': { supabaseAdmin: { from(table) {
       const query = {
         select(_columns, options) { assert.equal(options.head, true); assert.equal(options.count, 'exact'); return query; },
         eq(key, value) { filters.push([table, key, value]); return query; },
+        neq(key, value) { filters.push([table, key, value]); return query; },
+        or(value) { filters.push([table, 'or', value]); return query; },
         in(key, value) { filters.push([table, key, [...value]]); return query; },
         then(resolve) { resolve({ count: counts[table], error: table === failedTable ? { message: 'database failure fixture' } : null }); },
       };
@@ -43,7 +47,14 @@ test('landing statistics preserve active/published/paid filters and return only 
   assert.ok(filters.some(([table, column, value]) => table === 'app_users' && column === 'is_active' && value === true));
   assert.ok(filters.some(([table, column, value]) => table === 'marketplace_products' && column === 'status' && value === 'published'));
   assert.ok(filters.some(([table, column, value]) => table === 'marketplace_orders' && column === 'status' && value.join(',') === 'paid,completed'));
-  assert.equal(result.headers['Cache-Control'], 'public, s-maxage=300, stale-while-revalidate=600');
+  assert.deepEqual(filters.filter(([table]) => table === 'marketplace_products'), [
+    ['marketplace_products', 'status', 'published'],
+    ['marketplace_products', 'seller.status', 'active'],
+    ['marketplace_products', 'seller.is_hidden', false],
+    ['marketplace_products', 'category', 'เครื่องมือผู้ขาย'],
+    ['marketplace_products', 'resource_type', 'physical'],
+  ]);
+  assert.equal(result.headers['Cache-Control'], 'no-store');
 });
 
 test('statistics failures do not become cached zero counts or expose database error details', async () => {
@@ -54,4 +65,16 @@ test('statistics failures do not become cached zero counts or expose database er
   assert.equal(response.body.schools, undefined);
   assert.ok(!JSON.stringify(response.body).includes('database failure fixture'));
   assert.equal(response.headers?.['Cache-Control'], undefined);
+});
+
+test('public product totals follow the public shipping visibility rules', async () => {
+  const officialOnly = statsFixture(undefined, { enabled: false, officialSellerIds: ['official'] });
+  await officialOnly.helper.getPublicMarketplaceStats();
+  assert.deepEqual(officialOnly.filters.find(([, key]) => key === 'or'), [
+    'marketplace_products', 'or', 'resource_type.neq.physical,seller_id.in.(official)',
+  ]);
+
+  const shippingEnabled = statsFixture(undefined, { enabled: true, officialSellerIds: [] });
+  await shippingEnabled.helper.getPublicMarketplaceStats();
+  assert.ok(!shippingEnabled.filters.some(([, key]) => key === 'or' || key === 'resource_type'));
 });
