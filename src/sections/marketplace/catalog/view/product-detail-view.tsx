@@ -56,6 +56,7 @@ import {
 
 import { useAuthContext } from 'src/auth/hooks';
 
+import { getProductShareUrl } from '../product-share-url';
 import { findSampleProduct } from '../../shared/constants';
 import { useMarketplaceCart } from '../../cart/cart-context';
 import { getMarketplacePricing } from '../../shared/pricing';
@@ -157,15 +158,7 @@ export function MarketplaceProductDetailView({
   const [shareAnchorEl, setShareAnchorEl] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
-    const configuredOrigin =
-      process.env.NEXT_PUBLIC_MARKETPLACE_URL?.trim() ||
-      process.env.NEXT_PUBLIC_SERVER_URL?.trim() ||
-      window.location.origin;
-    const publicOrigin = /^https?:\/\//i.test(configuredOrigin)
-      ? configuredOrigin
-      : `https://${configuredOrigin}`;
-
-    setShareUrl(new URL(paths.marketplace.product(productId), `${publicOrigin}/`).toString());
+    setShareUrl(getProductShareUrl(productId));
     setShareAnchorEl(null);
   }, [productId]);
 

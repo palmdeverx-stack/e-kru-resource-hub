@@ -25,20 +25,26 @@ import { paths } from 'src/routes/paths';
 import { useRouter, useSearchParams } from 'src/routes/hooks';
 
 import { useTranslate } from 'src/locales';
+import { apiFetch } from 'src/lib/api-fetch';
 
+import { toast } from 'src/components/snackbar';
 import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiApps2Line,
   RiSearchLine,
+  RiFacebookFill,
+  RiFileCopyLine,
   RiBookOpenLine,
   RiEqualizer2Line,
 } from 'src/components/remix-icon';
 
 import { useAuthContext } from 'src/auth/hooks';
 
+import { getProductShareUrl } from '../product-share-url';
+import { getMarketplacePricing } from '../../shared/pricing';
 import { MARKETPLACE_CATEGORIES } from '../../shared/constants';
 import { MarketplaceProductCard } from '../../shared/product-card';
-import { getProducts, getCategories, getLocalizedProduct } from '../../shared/api';
+import { formatPrice, getProducts, getCategories, getLocalizedProduct } from '../../shared/api';
 
 const MarketplaceProductDetailDialog = dynamic(() =>
   import('../components/product-detail-dialog').then(
@@ -422,16 +428,22 @@ export function MarketplaceDashboardProductsView() {
                 <Grid
                   key={product.id}
                   size={{ xs: 12, sm: 6, lg: 4, xl: 3 }}
-                  onClickCapture={(event) => {
-                    if ((event.target as HTMLElement).closest('[data-marketplace-seller-link]')) {
-                      return;
-                    }
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setSelectedProduct(product);
-                  }}
+                  sx={{ display: 'flex', flexDirection: 'column' }}
                 >
-                  <MarketplaceProductCard product={product} colorIndex={index} />
+                  <Box
+                    sx={{ flex: '1 0 auto' }}
+                    onClickCapture={(event) => {
+                      if ((event.target as HTMLElement).closest('[data-marketplace-seller-link]')) {
+                        return;
+                      }
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setSelectedProduct(product);
+                    }}
+                  >
+                    <MarketplaceProductCard product={product} colorIndex={index} />
+                  </Box>
+                  {user?.role === 'master_admin' && <ProductShareActions product={product} />}
                 </Grid>
               ))}
             </Grid>
@@ -466,5 +478,96 @@ export function MarketplaceDashboardProductsView() {
         />
       )}
     </Container>
+  );
+}
+
+function ProductShareActions({ product }: { product: MarketplaceProduct }) {
+  const { currentLang } = useTranslate('marketplace');
+  const english = currentLang.value.startsWith('en');
+  const { title, shortDescription } = getLocalizedProduct(product, currentLang.value);
+
+  const [posting, setPosting] = useState(false);
+  const [posted, setPosted] = useState(false);
+
+  const publish = async () => {
+    if (posting || posted) return;
+    setPosting(true);
+    try {
+      const response = await apiFetch(`/api/marketplace/admin/products/${product.id}/facebook`, {
+        method: 'POST',
+      });
+      const result = await response.json();
+      if (!response.ok || !result.postId) {
+        toast.error(result.message || 'โปรดตรวจเพจ E-KRU ก่อนโพสต์ซ้ำ');
+        return;
+      }
+      setPosted(true);
+      toast.success(english ? 'Published to E-KRU' : 'โพสต์ลงเพจ E-KRU แล้ว');
+    } catch {
+      toast.error('ยังยืนยันผลไม่ได้ โปรดตรวจเพจ E-KRU ก่อนโพสต์ซ้ำ');
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const copyCaption = async () => {
+    const { salePrice } = getMarketplacePricing(product);
+    const price = formatPrice(salePrice, product.currency, currentLang.numberFormat.code);
+    const caption = [
+      title,
+      shortDescription?.trim(),
+      salePrice === 0 ? (english ? 'Free' : 'ฟรี') : price,
+      getProductShareUrl(product.id),
+      '#EKRU #สื่อการสอน',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    try {
+      await navigator.clipboard.writeText(caption);
+      toast.success(english ? 'Caption and link copied' : 'คัดลอกแคปชันพร้อมลิงก์แล้ว');
+    } catch {
+      window.prompt(english ? 'Copy caption and link' : 'เลือกและคัดลอกแคปชันพร้อมลิงก์', caption);
+    }
+  };
+
+  return (
+    <Stack direction="row" spacing={1} sx={{ mt: 1 }} useFlexGap flexWrap="wrap">
+      <Button
+        size="small"
+        color="info"
+        variant="soft"
+        startIcon={<RiFacebookFill size={16} />}
+        disabled={posted}
+        loading={posting}
+        aria-label={`${english ? 'Publish now to E-KRU' : 'โพสต์ทันทีลงเพจ E-KRU'} ${title}`}
+        onClick={publish}
+      >
+        {posted
+          ? english
+            ? 'Published'
+            : 'โพสต์แล้ว'
+          : english
+            ? 'Publish now to E-KRU'
+            : 'โพสต์ลงเพจ E-KRU ทันที'}
+      </Button>
+      <Button
+        size="small"
+        href="https://www.facebook.com/profile.php?id=61592805112243"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {english ? 'View Page' : 'ดูเพจ'}
+      </Button>
+      <Button
+        size="small"
+        variant="outlined"
+        startIcon={<RiFileCopyLine size={16} />}
+        aria-label={`${english ? 'Copy caption' : 'คัดลอกแคปชัน'} ${title}`}
+        onClick={copyCaption}
+      >
+        {english ? 'Copy caption' : 'คัดลอกแคปชัน'}
+      </Button>
+    </Stack>
   );
 }
