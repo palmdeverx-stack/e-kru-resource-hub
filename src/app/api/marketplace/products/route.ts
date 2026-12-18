@@ -298,7 +298,7 @@ export async function GET(request: Request) {
   }
 
   const columns = cards
-    ? `${caller?.role === 'master_admin' ? 'facebook_share_allowed,' : ''}${mine ? 'rejection_reason,' : ''}id, seller_id, title, title_en, short_description, short_description_en, category, resource_type, price, list_price, currency, cover_url, created_at, status, seller:marketplace_sellers!inner(id, display_name, display_name_en, slug, logo_url, owner_role), media_type:marketplace_media_types(id, name, delivery_mode), sale_type:marketplace_sale_types(id, name, pricing_mode), ${gradeLevelsSelect}, images:marketplace_product_images(id, is_cover, storage_bucket, storage_path), reviews:marketplace_product_reviews(rating)`
+    ? `${caller?.role === 'master_admin' ? 'facebook_share_allowed,' : ''}${mine ? 'rejection_reason,' : ''}id, seller_id, title, title_en, short_description, short_description_en, category, resource_type, price, list_price, currency, cover_url, reviewed_at, created_at, status, seller:marketplace_sellers!inner(id, display_name, display_name_en, slug, logo_url, owner_role), media_type:marketplace_media_types(id, name, delivery_mode), sale_type:marketplace_sale_types(id, name, pricing_mode), ${gradeLevelsSelect}, images:marketplace_product_images(id, is_cover, storage_bucket, storage_path), reviews:marketplace_product_reviews(rating)`
     : `*, seller:marketplace_sellers!inner(id, display_name, display_name_en, seller_type, slug, logo_url, bio, owner_role), media_type:marketplace_media_types(id, name, delivery_mode), sale_type:marketplace_sale_types(id, name, pricing_mode), ${gradeLevelsSelect}, images:marketplace_product_images(*), reviews:marketplace_product_reviews(rating)`;
   let query = supabaseAdmin
     .from('marketplace_products')

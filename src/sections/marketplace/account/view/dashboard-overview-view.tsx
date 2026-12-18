@@ -2,9 +2,9 @@
 
 import type { MarketplaceProduct } from '../../shared/types';
 
+import { useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useState, useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 
 import Box from '@mui/material/Box';
 import Grid from '@mui/material/Grid';
@@ -178,7 +178,6 @@ export function MarketplaceDashboardOverviewView() {
 export function MarketplaceDashboardCollectionsSection() {
   const { t, currentLang } = useTranslate('marketplace');
   const { user } = useAuthContext();
-  const queryClient = useQueryClient();
   const {
     data,
     isPending: loading,
@@ -193,16 +192,6 @@ export function MarketplaceDashboardCollectionsSection() {
   const bookmarks = data?.bookmarks ?? [];
   const [activeList, setActiveList] = useState<'favorite' | 'bookmark'>('favorite');
   const [selectedProduct, setSelectedProduct] = useState<MarketplaceProduct | null>(null);
-  useEffect(() => {
-    const invalidate = () => {
-      void queryClient.invalidateQueries({
-        queryKey: ['dashboard-collections', user?.id, user?.role],
-      });
-    };
-    window.addEventListener('marketplace-collections-changed', invalidate);
-    return () => window.removeEventListener('marketplace-collections-changed', invalidate);
-  }, [queryClient, user?.id, user?.role]);
-
   const products = activeList === 'favorite' ? favorites : bookmarks;
 
   return (
@@ -272,7 +261,7 @@ export function MarketplaceDashboardCollectionsSection() {
               key={product.id}
               size={{ xs: 12, sm: 6, lg: 4, xl: 3 }}
               onClickCapture={(event) => {
-                if ((event.target as HTMLElement).closest('[data-marketplace-seller-link]')) return;
+                if ((event.target as HTMLElement).closest('[data-marketplace-seller-link], [data-product-actions]')) return;
                 event.preventDefault();
                 event.stopPropagation();
                 setSelectedProduct(product);

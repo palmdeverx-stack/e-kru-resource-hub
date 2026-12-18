@@ -8,6 +8,7 @@ import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Rating from '@mui/material/Rating';
 import { useTheme } from '@mui/material/styles';
+import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 
 import { RouterLink } from 'src/routes/components';
@@ -17,22 +18,19 @@ import { useTranslate } from 'src/locales';
 import {
   RiEyeLine,
   RiHeartLine,
+  RiHeartFill,
+  RiBookmarkFill,
+  RiBookmarkLine,
   RiBookOpenLine,
   RiVipCrownFill,
   RiShoppingBag3Line,
 } from 'src/components/remix-icon';
 
 import { getMarketplacePricing } from './pricing';
+import { NewProductLabel } from './new-product-label';
 import { MarketplaceSellerLink } from './seller-link';
 import { formatPrice, getLocalizedProduct } from './api';
-
-const categoryTranslationKeys: Record<string, string> = {
-  แผนการสอน: 'lessonPlans',
-  ใบงาน: 'worksheets',
-  สื่อประกอบ: 'supplementary',
-  แบบทดสอบ: 'quizzes',
-  คอร์สเรียน: 'courses',
-};
+import { useProductPreferences } from './use-product-preferences';
 
 export function MarketplaceProductCard({
   product,
@@ -56,7 +54,10 @@ export function MarketplaceProductCard({
   const rating = product.engagement?.averageRating ?? 0;
   const reviewCount = product.engagement?.reviewCount ?? 0;
   const views = product.engagement?.views ?? 0;
-  const likes = product.engagement?.likes ?? 0;
+  const actions = useProductPreferences(product.id);
+  const likes = actions.likes ?? product.engagement?.likes ?? 0;
+  const favoriteLabel = actions.favorite ? t('productDetail.actions.unfavorite') : t('productDetail.actions.favorite');
+  const bookmarkLabel = actions.saved ? t('productDetail.actions.unsave') : t('productDetail.actions.save');
   const purchases = product.engagement?.purchases ?? 0;
   const pricing = getMarketplacePricing(product);
   const href = productHref ?? `/product/${product.id}`;
@@ -85,6 +86,49 @@ export function MarketplaceProductCard({
         },
       }}
     >
+      {!product.id.startsWith('sample-') && (
+        <Stack
+          data-product-actions
+          direction="row"
+          spacing={0.75}
+          onClick={(event) => event.stopPropagation()}
+          sx={{
+            position: 'absolute',
+            top: 16,
+            left: 16,
+            zIndex: 2,
+            '& .MuiIconButton-root': {
+              width: 30,
+              height: 30,
+              p: 0,
+              bgcolor: 'background.paper',
+              boxShadow: 2,
+              '&:hover': { bgcolor: 'background.neutral' },
+            },
+          }}
+        >
+          <IconButton
+            title={favoriteLabel}
+            aria-label={`${favoriteLabel} · ${content.title}`}
+            aria-pressed={actions.favorite}
+            color={actions.favorite ? 'error' : 'default'}
+            disabled={actions.busy}
+            onClick={() => actions.toggle('favorite')}
+          >
+            {actions.favorite ? <RiHeartFill size={16} /> : <RiHeartLine size={16} />}
+          </IconButton>
+          <IconButton
+            title={bookmarkLabel}
+            aria-label={`${bookmarkLabel} · ${content.title}`}
+            aria-pressed={actions.saved}
+            color={actions.saved ? 'primary' : 'default'}
+            disabled={actions.busy}
+            onClick={() => actions.toggle('bookmark')}
+          >
+            {actions.saved ? <RiBookmarkFill size={16} /> : <RiBookmarkLine size={16} />}
+          </IconButton>
+        </Stack>
+      )}
       {pricing.salePrice > 0 && (
         <Box
           role="img"
@@ -172,24 +216,6 @@ export function MarketplaceProductCard({
             }}
           />
         )} */}
-        {product.category && (
-          <Chip
-            size="small"
-            color="primary"
-            label={
-              categoryTranslationKeys[product.category]
-                ? t(`catalog.categoryLabels.${categoryTranslationKeys[product.category]}`)
-                : product.category
-            }
-            sx={{
-              bottom: 8,
-              right: 12,
-              fontWeight: 700,
-              position: 'absolute',
-              boxShadow: '0 6px 16px rgba(21,101,245,0.20)',
-            }}
-          />
-        )}
         <Stack
           direction="row"
           spacing={1.5}
@@ -240,27 +266,6 @@ export function MarketplaceProductCard({
             sx={{ minWidth: 0, flex: 1 }}
             nameSx={{ color: 'text.secondary', fontWeight: 700 }}
           />
-          {/* {product.category && (
-            <Chip
-              size="small"
-              variant="soft"
-              color="primary"
-              label={
-                categoryTranslationKeys[product.category]
-                  ? t(`catalog.categoryLabels.${categoryTranslationKeys[product.category]}`)
-                  : product.category
-              }
-              sx={{
-                maxWidth: '46%',
-                flexShrink: 1,
-                '& .MuiChip-label': {
-                  overflow: 'hidden',
-                  whiteSpace: 'nowrap',
-                  textOverflow: 'ellipsis',
-                },
-              }}
-            />
-          )} */}
         </Stack>
 
         <Typography
@@ -332,7 +337,7 @@ export function MarketplaceProductCard({
                   </Typography>
                 </>
               ) : (
-                <Chip size="small" variant="soft" color="primary" label={t('productCard.new')} />
+                <NewProductLabel product={product} reviewCount={reviewCount} />
               )}
             </Box>
           </Stack>

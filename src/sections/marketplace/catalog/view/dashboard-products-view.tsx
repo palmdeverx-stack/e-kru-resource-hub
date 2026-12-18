@@ -469,7 +469,7 @@ export function MarketplaceDashboardProductsView() {
                   <Box
                     sx={{ flex: '1 0 auto' }}
                     onClickCapture={(event) => {
-                      if ((event.target as HTMLElement).closest('[data-marketplace-seller-link]')) {
+                      if ((event.target as HTMLElement).closest('[data-marketplace-seller-link], [data-product-actions]')) {
                         return;
                       }
                       event.preventDefault();

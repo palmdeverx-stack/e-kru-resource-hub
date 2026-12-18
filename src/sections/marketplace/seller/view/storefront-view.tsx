@@ -433,7 +433,7 @@ export function MarketplaceStorefrontView({ slug, dashboardMode = false }: Props
                   dashboardMode
                     ? (event) => {
                         if (
-                          (event.target as HTMLElement).closest('[data-marketplace-seller-link]')
+                          (event.target as HTMLElement).closest('[data-marketplace-seller-link], [data-product-actions]')
                         ) {
                           return;
                         }

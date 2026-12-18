@@ -200,6 +200,20 @@ export async function getProductCollections(options?: { signal?: AbortSignal }) 
   }>(response);
 }
 
+export type ProductPreferences = Record<string, {
+  favorite?: boolean;
+  bookmark?: boolean;
+  likes?: number;
+}>;
+
+export async function getProductPreferences(signal: AbortSignal) {
+  const response = await fetch('/api/marketplace/product-collections?summary=1', {
+    cache: 'no-store',
+    signal,
+  });
+  return parseResponse<ProductPreferences>(response);
+}
+
 export async function getProductPreference(productId: string) {
   const response = await fetch(
     `/api/marketplace/product-collections?productId=${encodeURIComponent(productId)}`,
@@ -221,7 +235,7 @@ export async function updateProductCollection(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ productId, collectionType, active }),
   });
-  return parseResponse<{ active: boolean }>(response);
+  return parseResponse<{ active: boolean; likes?: number }>(response);
 }
 
 export async function recordProductView(id: string, visitorId: string) {

@@ -61,8 +61,10 @@ import { findSampleProduct } from '../../shared/constants';
 import { useMarketplaceCart } from '../../cart/cart-context';
 import { getMarketplacePricing } from '../../shared/pricing';
 import { hasAnalyticsConsent } from '../../legal/cookie-consent';
+import { NewProductLabel } from '../../shared/new-product-label';
 import { PurchasedAppButton } from '../../account/purchased-app-button';
 import { MARKETPLACE_SELLER_LINE_FEATURE } from '../../seller/line-feature';
+import { useProductPreferences } from '../../shared/use-product-preferences';
 import { MarketplaceSellerLink, getMarketplaceSellerHref } from '../../shared/seller-link';
 import {
   getProduct,
@@ -73,9 +75,7 @@ import {
   getRelatedProducts,
   replyProductReview,
   getLocalizedProduct,
-  getProductPreference,
   getProductPreviewFiles,
-  updateProductCollection,
 } from '../../shared/api';
 
 const VISITOR_STORAGE_KEY = 'ekru_marketplace_visitor_id';
@@ -147,9 +147,8 @@ export function MarketplaceProductDetailView({
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
-  const [favorite, setFavorite] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [collectionSaving, setCollectionSaving] = useState(false);
+  const { favorite, saved, likes, busy: collectionSaving, toggle: handleCollectionChange } =
+    useProductPreferences(productId);
   const [sellerProducts, setSellerProducts] = useState<MarketplaceProduct[]>([]);
   const [sellerProductsLoading, setSellerProductsLoading] = useState(false);
   const [relatedProducts, setRelatedProducts] = useState<MarketplaceProduct[]>([]);
@@ -200,27 +199,6 @@ export function MarketplaceProductDetailView({
       .catch(() => setProduct(null))
       .finally(() => setLoading(false));
   }, [productId]);
-
-  useEffect(() => {
-    if (!authenticated || !product?.id || product.id.startsWith('sample-')) {
-      setFavorite(false);
-      setSaved(false);
-      return undefined;
-    }
-
-    let active = true;
-    getProductPreference(product.id)
-      .then(({ preference }) => {
-        if (!active) return;
-        setFavorite(preference.favorite);
-        setSaved(preference.bookmark);
-      })
-      .catch(() => undefined);
-
-    return () => {
-      active = false;
-    };
-  }, [authenticated, product?.id]);
 
   useEffect(() => {
     if (!expandedLayout || !product?.seller_id) return undefined;
@@ -624,29 +602,6 @@ export function MarketplaceProductDetailView({
       nameSx={{ fontWeight: variant === 'h4' ? 700 : 600 }}
     />
   );
-  const handleCollectionChange = async (
-    collectionType: 'favorite' | 'bookmark',
-    currentValue: boolean
-  ) => {
-    if (!authenticated) {
-      router.push(`${paths.auth.jwt.signIn}?returnTo=${encodeURIComponent(pathname)}`);
-      return;
-    }
-
-    const nextValue = !currentValue;
-    const setValue = collectionType === 'favorite' ? setFavorite : setSaved;
-    setValue(nextValue);
-    setCollectionSaving(true);
-    try {
-      await updateProductCollection(product.id, collectionType, nextValue);
-      window.dispatchEvent(new Event('marketplace-collections-changed'));
-    } catch {
-      setValue(currentValue);
-    } finally {
-      setCollectionSaving(false);
-    }
-  };
-
   if (expandedLayout) {
     return (
       <Container maxWidth="lg" sx={{ pt: { xs: 2, md: 3 }, pb: { xs: 5, md: 7 } }}>
@@ -716,7 +671,7 @@ export function MarketplaceProductDetailView({
                           rating: engagement.averageRating.toFixed(1),
                           count: engagement.reviewCount,
                         })
-                      : t('productCard.new')}
+                      : <NewProductLabel inline product={product} reviewCount={engagement.reviewCount} />}
                   </Typography>
                 </Stack>
               </Box>
@@ -735,7 +690,7 @@ export function MarketplaceProductDetailView({
                     : t('productDetail.actions.favorite')
                 }
                 disabled={collectionSaving}
-                onClick={() => handleCollectionChange('favorite', favorite)}
+                onClick={() => handleCollectionChange('favorite')}
                 sx={{
                   border: '1px solid',
                   borderColor: favorite ? 'primary.main' : 'divider',
@@ -749,7 +704,7 @@ export function MarketplaceProductDetailView({
                   saved ? t('productDetail.actions.unsave') : t('productDetail.actions.save')
                 }
                 disabled={collectionSaving}
-                onClick={() => handleCollectionChange('bookmark', saved)}
+                onClick={() => handleCollectionChange('bookmark')}
                 sx={{
                   border: '1px solid',
                   borderColor: saved ? 'primary.main' : 'divider',
@@ -1679,7 +1634,7 @@ export function MarketplaceProductDetailView({
                         : t('productDetail.actions.favorite')
                     }
                     disabled={collectionSaving}
-                    onClick={() => handleCollectionChange('favorite', favorite)}
+                    onClick={() => handleCollectionChange('favorite')}
                     sx={{
                       width: 42,
                       height: 42,
@@ -1698,7 +1653,7 @@ export function MarketplaceProductDetailView({
                       saved ? t('productDetail.actions.unsave') : t('productDetail.actions.save')
                     }
                     disabled={collectionSaving}
-                    onClick={() => handleCollectionChange('bookmark', saved)}
+                    onClick={() => handleCollectionChange('bookmark')}
                     sx={{
                       width: 42,
                       height: 42,
@@ -1926,7 +1881,7 @@ export function MarketplaceProductDetailView({
                       rating: engagement.averageRating.toFixed(1),
                       count: engagement.reviewCount,
                     })
-                  : t('productCard.noReviews')}
+                  : <NewProductLabel inline product={product} reviewCount={engagement.reviewCount} />}
               </Typography>
             </Stack>
 
@@ -1977,7 +1932,7 @@ export function MarketplaceProductDetailView({
                 },
                 {
                   label: t('productCard.likes'),
-                  value: engagement.likes,
+                  value: likes ?? engagement.likes,
                   icon: <RiHeartLine size={19} />,
                 },
                 {

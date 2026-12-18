@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 
 import { supabaseAdmin } from 'src/lib/supabase-admin';
-import { requireAuthenticated } from 'src/lib/auth-token';
 import { rejectCrossSiteMutation } from 'src/lib/request-security';
+import { requireAuthenticated, isActiveTokenAccount } from 'src/lib/auth-token';
 
 import { withMediaUrls } from 'src/sections/marketplace/seller/server/product-media';
 import { withPublicSystemStoreFlag } from 'src/sections/marketplace/seller/server/public-seller';
@@ -12,7 +12,7 @@ import {
 } from 'src/sections/marketplace/seller/server/seller-tools-access';
 
 const PRODUCT_SELECT =
-  'id, seller_id, title, title_en, description, description_en, short_description, short_description_en, category, media_type_id, sale_type_id, resource_type, price, list_price, currency, cover_url, status, created_at, seller:marketplace_sellers(id, display_name, display_name_en, seller_type, slug, logo_url, bio, owner_role), media_type:marketplace_media_types(id, name, delivery_mode), sale_type:marketplace_sale_types(id, name, pricing_mode), grade_levels:marketplace_product_grade_levels(grade_level:marketplace_grade_levels(id,name)), images:marketplace_product_images(*), reviews:marketplace_product_reviews(rating)';
+  'id, seller_id, title, title_en, description, description_en, short_description, short_description_en, category, media_type_id, sale_type_id, resource_type, price, list_price, currency, cover_url, status, reviewed_at, created_at, seller:marketplace_sellers(id, display_name, display_name_en, seller_type, slug, logo_url, bio, owner_role), media_type:marketplace_media_types(id, name, delivery_mode), sale_type:marketplace_sale_types(id, name, pricing_mode), grade_levels:marketplace_product_grade_levels(grade_level:marketplace_grade_levels(id,name)), images:marketplace_product_images(*), reviews:marketplace_product_reviews(rating)';
 
 type CollectionType = 'favorite' | 'bookmark';
 
@@ -78,7 +78,31 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
   }
 
-  const productId = new URL(request.url).searchParams.get('productId');
+  const params = new URL(request.url).searchParams;
+  if (params.get('summary') === '1') {
+    const preferences: Record<string, { favorite?: boolean; bookmark?: boolean }> = {};
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: rows, error: readError } = await supabaseAdmin
+        .from('marketplace_product_collections')
+        .select('product_id, collection_type')
+        .eq('user_id', caller.sub)
+        .order('product_id')
+        .order('collection_type')
+        .range(offset, offset + pageSize - 1);
+      if (readError || !rows) {
+        return NextResponse.json({ message: 'โหลดรายการที่บันทึกไม่สำเร็จ' }, { status: 503 });
+      }
+      for (const row of rows) {
+        const item = (preferences[row.product_id] ??= {});
+        if (row.collection_type === 'favorite') item.favorite = true;
+        if (row.collection_type === 'bookmark') item.bookmark = true;
+      }
+      if (rows.length < pageSize) break;
+    }
+    return NextResponse.json(preferences, { headers: { 'Cache-Control': 'private, no-store' } });
+  }
+  const productId = params.get('productId');
   const { data, error } = await supabaseAdmin
     .from('marketplace_product_collections')
     .select('product_id, collection_type, created_at')
@@ -139,7 +163,13 @@ export async function PUT(request: Request) {
     return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
   }
 
-  const body = await request.json();
+  if (!(await isActiveTokenAccount(caller))) {
+    return NextResponse.json({ message: 'กรุณาเข้าสู่ระบบอีกครั้ง' }, { status: 401 });
+  }
+  const body = await request.json().catch(() => null);
+  if (typeof body?.active !== 'boolean') {
+    return NextResponse.json({ message: 'สถานะรายการไม่ถูกต้อง' }, { status: 400 });
+  }
   const productId = String(body.productId ?? '');
   const collectionType = String(body.collectionType ?? '') as CollectionType;
   const active = body.active === true;
@@ -149,6 +179,20 @@ export async function PUT(request: Request) {
   }
   if (!['favorite', 'bookmark'].includes(collectionType)) {
     return NextResponse.json({ message: 'ประเภทรายการไม่ถูกต้อง' }, { status: 400 });
+  }
+
+  if (active) {
+    let query = supabaseAdmin
+      .from('marketplace_products')
+      .select('id, seller:marketplace_sellers!inner(status,is_hidden)')
+      .eq('id', productId)
+      .eq('status', 'published')
+      .eq('seller.status', 'active')
+      .eq('seller.is_hidden', false);
+    if (!(await canViewSellerTools(caller.sub))) query = query.neq('category', SELLER_TOOLS_CATEGORY);
+    const { data: product, error } = await query.maybeSingle();
+    if (error) return NextResponse.json({ message: 'ตรวจสอบสินค้าไม่สำเร็จ' }, { status: 503 });
+    if (!product) return NextResponse.json({ message: 'ไม่พบสินค้า' }, { status: 404 });
   }
 
   const result = active
@@ -178,5 +222,13 @@ export async function PUT(request: Request) {
     );
   }
 
+  if (collectionType === 'favorite') {
+    const { count } = await supabaseAdmin
+      .from('marketplace_product_collections')
+      .select('product_id', { count: 'exact', head: true })
+      .eq('product_id', productId)
+      .eq('collection_type', 'favorite');
+    return NextResponse.json({ active, likes: count ?? undefined });
+  }
   return NextResponse.json({ active });
 }
