@@ -278,6 +278,36 @@ export function MarketplaceStoreListView({
   );
 }
 
+const coverPalettes = [
+  ['#d8ecff', '#a6ceff', '#79aaf2', '#356cd1'],
+  ['#d6f6f0', '#9ce3d9', '#5ec5b7', '#16897f'],
+  ['#ece5ff', '#d2c3ff', '#ae99ed', '#7854ca'],
+  ['#ffedd7', '#ffcfb2', '#f9a685', '#d06045'],
+];
+
+function StoreCoverArt({ id }: { id: string }) {
+  const [sky, far, near, ink] = coverPalettes[id.charCodeAt(0) % coverPalettes.length];
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 -25 360 135"
+      preserveAspectRatio="xMidYMid slice"
+      width="100%"
+      height="100%"
+      style={{ display: 'block', backgroundColor: sky }}
+    >
+      <circle cx="72" cy="32" r="19" fill="#ffda83" />
+      <path fill="white" opacity=".85" d="M22 53a11 11 0 0 1 12-11 17 17 0 0 1 32 3 9 9 0 0 1 11 8Z M260 31a8 8 0 0 1 9-7 12 12 0 0 1 23 2 7 7 0 0 1 8 5Z" />
+      <path fill={far} d="M0 73Q49 39 121 78T254 79Q314 38 360 58V110H0Z" />
+      <path fill={near} d="M0 92Q58 69 138 94T295 89Q339 74 360 77V110H0Z" />
+      <path d="M85 88C177 96 181 33 153 44S165 91 217 45" fill="none" stroke={ink} strokeLinecap="round" strokeDasharray="4 5" strokeWidth="1.6"/>
+      <path fill={ink} d="M207 32 253 15 232 57 226 40 215 48 219 38Z" />
+      <path fill="white" d="M207 32 253 15 219 38ZM226 40 253 15 232 57Z"/>
+      <path fill={near} d="M219 38 253 15 226 40 215 48Z"/>
+    </svg>
+  );
+}
+
 function StoreCard({ store }: { store: PublicStore }) {
   const { t, currentLang } = useTranslate('marketplace');
   const storeIdentifier = store.slug || store.id;
@@ -295,10 +325,10 @@ function StoreCard({ store }: { store: PublicStore }) {
         flexDirection: 'column',
         position: 'relative',
         overflow: 'hidden',
-        borderRadius: 3,
+        borderRadius: 2.5,
         borderColor: 'divider',
         bgcolor: 'background.paper',
-        boxShadow: 'none',
+        boxShadow: '0 6px 22px rgba(28, 51, 85, 0.07)',
         transition: 'transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease',
         '&:hover': {
           transform: 'translateY(-2px)',
@@ -326,7 +356,9 @@ function StoreCard({ store }: { store: PublicStore }) {
         href={paths.marketplace.store(storeIdentifier)}
         aria-label={storeName}
         sx={{
-          height: 112,
+          aspectRatio: '16 / 6',
+          minHeight: 0,
+          flexShrink: 0,
           display: 'block',
           position: 'relative',
           textDecoration: 'none',
@@ -336,12 +368,9 @@ function StoreCard({ store }: { store: PublicStore }) {
             outlineOffset: -2,
           },
           bgcolor: 'primary.lighter',
-          backgroundImage: 'linear-gradient(135deg, #E9F2FF 0%, #DDF7F1 100%)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
         }}
       >
-        {store.cover_url && (
+        {store.cover_url ? (
           <Box
             component="img"
             src={store.cover_url}
@@ -350,26 +379,24 @@ function StoreCard({ store }: { store: PublicStore }) {
             decoding="async"
             sx={{ width: 1, height: 1, objectFit: 'cover', display: 'block' }}
           />
+        ) : (
+          <StoreCoverArt id={store.id} />
         )}
-        <Box
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            background: 'linear-gradient(180deg, rgba(15,23,42,0.04), rgba(15,23,42,0.34))',
-          }}
-        />
         <Avatar
+          variant="rounded"
           src={getMarketplaceSellerLogo(store)}
           alt={storeName}
           slotProps={{ img: { loading: 'lazy', decoding: 'async' } }}
           sx={{
             left: 20,
-            bottom: -28,
-            width: 68,
-            height: 68,
+            bottom: -32,
+            width: 76,
+            height: 76,
             position: 'absolute',
             bgcolor: 'background.paper',
-            '& img': { objectFit: 'contain' },
+            borderRadius: 2.25,
+            boxShadow: '0 3px 12px rgba(20, 38, 66, 0.15)',
+            '& img': { objectFit: store.is_system_store ? 'contain' : 'cover' },
             color: 'primary.main',
             border: '4px solid',
             borderColor: 'background.paper',
@@ -379,7 +406,7 @@ function StoreCard({ store }: { store: PublicStore }) {
         </Avatar>
       </Box>
 
-      <Stack spacing={1.5} sx={{ px: 2.5, pt: 4.5, pb: 2.5, flex: 1, minWidth: 0 }}>
+      <Stack sx={{ p: 2.5, pt: 5.5, flex: 1, minWidth: 0 }}>
         <Box>
           <Stack
             direction="row"
@@ -427,7 +454,9 @@ function StoreCard({ store }: { store: PublicStore }) {
           variant="body2"
           color="text.secondary"
           sx={{
-            minHeight: 42,
+            mt: 0.75,
+            mb: 2,
+            overflowWrap: 'anywhere',
             overflow: 'hidden',
             display: '-webkit-box',
             WebkitLineClamp: 2,
@@ -437,42 +466,8 @@ function StoreCard({ store }: { store: PublicStore }) {
           {store.bio || t('stores.card.defaultBio')}
         </Typography>
 
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            bgcolor: 'background.neutral',
-            borderRadius: 2,
-            p: 1.5,
-            gap: 1,
-          }}
-        >
-          <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
-            <RiShoppingBag3Line size={18} aria-hidden />
-            <Typography variant="caption" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
-              {t('stores.card.products', {
-                count: store.product_count,
-                formattedCount: store.product_count.toLocaleString(currentLang.numberFormat.code),
-              })}
-            </Typography>
-          </Stack>
-          <Stack
-            direction="row"
-            spacing={0.75}
-            alignItems="center"
-            sx={{ minWidth: 0, pl: 1.5, borderLeft: '1px solid', borderColor: 'divider' }}
-          >
-            <RiEyeLine size={18} aria-hidden />
-            <Typography variant="caption" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
-              {t('stores.card.visitors', {
-                count: store.view_count,
-                formattedCount: store.view_count.toLocaleString(currentLang.numberFormat.code),
-              })}
-            </Typography>
-          </Stack>
-        </Box>
         {store.review_count > 0 && (
-          <Stack direction="row" spacing={0.5} alignItems="center">
+          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mb: 1.5 }}>
             <Rating
               value={store.average_rating}
               precision={0.1}
@@ -486,14 +481,58 @@ function StoreCard({ store }: { store: PublicStore }) {
           </Stack>
         )}
 
-        <Box sx={{ flexGrow: 1 }} />
+        <Box
+          sx={{
+            mt: 'auto',
+            borderTop: '1px solid',
+            borderColor: 'divider',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            py: 1.75,
+            color: 'text.secondary',
+            '& svg': { color: 'primary.main', flexShrink: 0 },
+            gap: 1,
+          }}
+        >
+          <Stack direction="row" spacing={0.75} alignItems="center" sx={{ minWidth: 0 }}>
+            <RiShoppingBag3Line size={18} aria-hidden />
+            <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
+              {t('stores.card.products', {
+                count: store.product_count,
+                formattedCount: store.product_count.toLocaleString(currentLang.numberFormat.code),
+              })}
+            </Typography>
+          </Stack>
+          <Stack
+            direction="row"
+            spacing={0.75}
+            alignItems="center"
+            sx={{ minWidth: 0, pl: 1.5, borderLeft: '1px solid', borderColor: 'divider' }}
+          >
+            <RiEyeLine size={18} aria-hidden />
+            <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>
+              {t('stores.card.visitors', {
+                count: store.view_count,
+                formattedCount: store.view_count.toLocaleString(currentLang.numberFormat.code),
+              })}
+            </Typography>
+          </Stack>
+        </Box>
         <Button
-          fullWidth
-          variant="outlined"
+          size="small"
+          variant="text"
+          color="inherit"
           component={RouterLink}
           href={paths.marketplace.store(storeIdentifier)}
-          endIcon={<RiArrowRightLine />}
-          sx={{ minHeight: 44, borderRadius: 2 }}
+          endIcon={<RiArrowRightLine size={16} />}
+          sx={{
+            alignSelf: 'center',
+            minHeight: 36,
+            px: 1.5,
+            fontWeight: 500,
+            color: 'text.secondary',
+            '&:hover, &:focus-visible': { color: 'primary.main', bgcolor: 'action.hover' },
+          }}
         >
           {t('stores.card.viewStore')}
         </Button>
@@ -504,32 +543,14 @@ function StoreCard({ store }: { store: PublicStore }) {
 
 function StoreCardSkeleton() {
   return (
-    <Card
-      variant="outlined"
-      sx={{ height: 430, overflow: 'hidden', borderRadius: 3, position: 'relative' }}
-    >
-      <Skeleton variant="rectangular" height={112} />
-      <Skeleton
-        variant="circular"
-        width={68}
-        height={68}
-        sx={{
-          position: 'absolute',
-          top: 72,
-          left: 20,
-          border: '4px solid',
-          borderColor: 'background.paper',
-        }}
-      />
-      <Stack spacing={1.5} sx={{ px: 2.5, pt: 4.5 }}>
+    <Card variant="outlined" sx={{ overflow: 'hidden', borderRadius: 2.5 }}>
+      <Skeleton variant="rectangular" sx={{ aspectRatio: '16 / 6', height: 'auto' }} />
+      <Stack spacing={1} sx={{ px: 2.5, pb: 2.5, mt: -5.5 }}>
+        <Skeleton variant="rounded" width={76} height={76} />
         <Skeleton width="70%" height={28} />
-        <Skeleton width="35%" height={24} />
-        <Box>
-          <Skeleton />
-          <Skeleton width="80%" />
-        </Box>
-        <Skeleton variant="rounded" height={48} />
-        <Skeleton variant="rounded" height={44} />
+        <Skeleton width="85%" height={22} />
+        <Skeleton width="90%" height={38} />
+        <Skeleton width={100} height={36} sx={{ alignSelf: 'center' }} />
       </Stack>
     </Card>
   );

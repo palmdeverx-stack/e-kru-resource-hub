@@ -161,7 +161,7 @@ export function MarketplaceStorefrontView({ slug, dashboardMode = false }: Props
         <Box
           sx={{
             width: 1,
-            aspectRatio: '16 / 4',
+            aspectRatio: '16 / 6',
             mb: 0,
             position: 'relative',
             overflow: 'hidden',
