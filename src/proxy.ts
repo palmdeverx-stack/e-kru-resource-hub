@@ -15,6 +15,7 @@ import {
 // ----------------------------------------------------------------------
 
 const AREA_ROLES: Array<{ prefix: string; roles: AppRole[] }> = [
+  { prefix: '/dashboard/ads', roles: ['master_admin'] },
   { prefix: '/dashboard/master', roles: ['master_admin'] },
   { prefix: '/dashboard/seller-approvals', roles: ['master_admin', 'marketplace_admin'] },
   { prefix: '/dashboard/product-approvals', roles: ['master_admin'] },
@@ -107,7 +108,19 @@ function nextWithSlidingSession(caller: ReturnType<typeof verifyAppToken>) {
   return noIndex(response);
 }
 
+const legacyAdRoutes = new Map([
+  ['/dashboard/master/landing-banners', paths.marketplace.landingBanners],
+  ['/dashboard/master/popup-announcements', paths.marketplace.popupAnnouncements],
+]);
+
 export async function proxy(request: NextRequest) {
+  const adRoute = legacyAdRoutes.get(request.nextUrl.pathname.replace(/\/$/, ''));
+  if (adRoute) {
+    const destination = new URL(request.url);
+    destination.pathname = adRoute;
+    return noIndex(NextResponse.redirect(destination, 308));
+  }
+
   const token = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
   const caller = token ? verifyAppToken(token) : null;
   // These handlers validate their own session or clear it with Same-Origin

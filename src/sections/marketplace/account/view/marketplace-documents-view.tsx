@@ -56,6 +56,7 @@ async function getCatalog(
 export type DocumentsSearchParams = Promise<{
   page?: string;
   templatePage?: string;
+  openMemo?: string;
   q?: string;
   view?: string;
 }>;
@@ -114,6 +115,16 @@ export async function MarketplaceDocumentsView({
   ).filter(({ name, description }) =>
     [name, description].filter(Boolean).join(' ').toLocaleLowerCase('th').includes(keyword)
   );
+  // The editor records the view after it resolves the template and checks access.
+  const memo = query.openMemo;
+  if (
+    examples &&
+    (memo === 'internal-memo' || memo === 'memo') &&
+    templates.some((template) => template.slug === memo && !template.purchase)
+  ) {
+    redirect(editorLink({ template: memo }));
+  }
+
   const templatePageCount = Math.max(1, Math.ceil(templates.length / TEMPLATES_PER_PAGE));
   const requestedTemplatePage = Number(query.templatePage);
   const templatePage = Number.isInteger(requestedTemplatePage)
@@ -283,8 +294,8 @@ export async function MarketplaceDocumentsView({
                       ? { src: thumbnail, alt: `ภาพปก ${template.name}`, uploaded: true }
                       : undefined,
                     metrics: {
-                      created: `สร้างแล้ว ${numbers.format(metrics?.created_count ?? 0)} เอกสาร`,
-                      views: `เข้าดู ${numbers.format(metrics?.view_count ?? 0)} ครั้ง`,
+                      created: `สร้างแล้ว ${metrics ? numbers.format(metrics.created_count) : '—'} เอกสาร`,
+                      views: `เข้าดู ${metrics ? numbers.format(metrics.view_count) : '—'} ครั้ง`,
                     },
                   };
                 })}

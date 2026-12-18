@@ -42,7 +42,11 @@ import { hasAnalyticsConsent } from '../../legal/cookie-consent';
 import { MarketplaceProductCard } from '../../shared/product-card';
 import { MarketplaceSellerBadges } from '../../shared/seller-badges';
 import { MarketplaceProductDetailDialog } from '../../catalog/components/product-detail-dialog';
-import { getMarketplaceSellerLogo, isSystemMarketplaceSeller } from '../../shared/seller-completion';
+import {
+  isSellerProfileVerified,
+  getMarketplaceSellerLogo,
+  isSystemMarketplaceSeller,
+} from '../../shared/seller-completion';
 
 type Props = {
   slug: string;
@@ -261,25 +265,27 @@ export function MarketplaceStorefrontView({ slug, dashboardMode = false }: Props
                     >
                       {storeName}
                     </Typography>
-                    <ClickAwayListener onClickAway={() => setVerificationOpen(false)}>
-                      <Tooltip
-                        title={t('storefront.verifiedStore')}
-                        arrow
-                        open={verificationOpen}
-                        onOpen={() => setVerificationOpen(true)}
-                        onClose={() => setVerificationOpen(false)}
-                        disableTouchListener
-                      >
-                        <IconButton
-                          size="small"
-                          aria-label={t('storefront.verifiedStore')}
-                          onClick={() => setVerificationOpen(true)}
-                          sx={{ color: 'primary.main', flexShrink: 0 }}
+                    {isSellerProfileVerified(seller.profile_completion) && (
+                      <ClickAwayListener onClickAway={() => setVerificationOpen(false)}>
+                        <Tooltip
+                          title={t('storefront.verifiedStore')}
+                          arrow
+                          open={verificationOpen}
+                          onOpen={() => setVerificationOpen(true)}
+                          onClose={() => setVerificationOpen(false)}
+                          disableTouchListener
                         >
-                          <RiVerifiedBadgeFill size={24} />
-                        </IconButton>
-                      </Tooltip>
-                    </ClickAwayListener>
+                          <IconButton
+                            size="small"
+                            aria-label={t('storefront.verifiedStore')}
+                            onClick={() => setVerificationOpen(true)}
+                            sx={{ color: 'primary.main', flexShrink: 0 }}
+                          >
+                            <RiVerifiedBadgeFill size={24} />
+                          </IconButton>
+                        </Tooltip>
+                      </ClickAwayListener>
+                    )}
                     {isSystemMarketplaceSeller(seller) && (
                       <RiShieldStarFill
                         size={26}

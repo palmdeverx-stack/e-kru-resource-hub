@@ -22,6 +22,7 @@ import {
   RiLineFill,
   RiMailLine,
   RiShieldCheckLine,
+  RiFacebookCircleFill,
   RiCustomerService2Line,
 } from 'src/components/remix-icon';
 
@@ -163,6 +164,11 @@ export function MarketplaceFooter() {
                     label={t('footer.contactLine')}
                   />
                 )}
+                <ContactLink
+                  icon={<RiFacebookCircleFill size={19} color="#1877F2" />}
+                  href="https://www.facebook.com/profile.php?id=61592805112243"
+                  label={t('footer.contactFacebook')}
+                />
                 <ContactLink
                   icon={<RiMailLine size={18} />}
                   href={`mailto:${contact?.email ?? 'ekru.team@gmail.com'}`}

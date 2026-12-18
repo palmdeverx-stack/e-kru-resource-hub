@@ -53,3 +53,12 @@ test('link delivery requires a valid link for publication but allows a draft wit
   assert.equal(requiredLinks.safeParse([{ label: 'เปิดแม่แบบ', url: 'https://e-kru.com' }]).success, true);
   assert.equal(requiredLinks.safeParse([{ label: 'เปิดแม่แบบ', url: 'javascript:alert(1)' }]).success, false);
 });
+
+test('Facebook permission is opt-in and does not block product submission', () => {
+  assert.equal(initialProductForm.facebookShareAllowed, false);
+  for (const facebookShareAllowed of [false, true]) {
+    const result = ProductSubmissionSchema.parse({ ...submission(), facebookShareAllowed });
+    assert.equal(result.facebookShareAllowed, facebookShareAllowed);
+  }
+  assert.equal(ProductDraftSchema.safeParse({ ...draft(), facebookShareAllowed: 'true' }).success, false);
+});

@@ -14,8 +14,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 
-import { Editor } from 'src/components/editor';
-import { editorClasses } from 'src/components/editor/classes';
+import { LegalDocumentContent } from '../../legal/view/legal-document-content';
 
 type Props = {
   agreement: Agreement | null;
@@ -27,15 +26,31 @@ type Props = {
 export function AgreementReadDialog({ agreement, document, onClose, onRead }: Props) {
   const [reachedEnd, setReachedEnd] = useState(false);
 
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+
   useEffect(() => {
     setReachedEnd(false);
-  }, [agreement]);
+    if (!agreement || !document || !viewport) return undefined;
+    viewport.scrollTop = 0;
+
+    // Tiptap mounts asynchronously. A short document may never emit a scroll event.
+    const checkFit = () => {
+      if (viewport.clientHeight && viewport.querySelector('.ProseMirror')) {
+        setReachedEnd(viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 8);
+      }
+    };
+    const observer = new ResizeObserver(checkFit);
+    observer.observe(viewport);
+    if (viewport.firstElementChild) observer.observe(viewport.firstElementChild);
+    return () => observer.disconnect();
+  }, [agreement, document, viewport]);
 
   return (
     <Dialog open={Boolean(agreement)} onClose={onClose} fullWidth maxWidth="md">
       <DialogTitle>{document?.title ?? 'เอกสารข้อตกลง'}</DialogTitle>
       <DialogContent dividers>
         <Box
+          ref={setViewport}
           onScroll={(event) => {
             const element = event.currentTarget;
             if (element.scrollTop + element.clientHeight >= element.scrollHeight - 8) {
@@ -50,7 +65,7 @@ export function AgreementReadDialog({ agreement, document, onClose, onRead }: Pr
           }}
         >
           {document ? (
-            <>
+            <Box>
               <Alert severity="success" sx={{ mb: 2 }}>
                 เอกสารฉบับเผยแพร่ เวอร์ชัน {document.version}
               </Alert>
@@ -59,22 +74,8 @@ export function AgreementReadDialog({ agreement, document, onClose, onRead }: Pr
                   {document.summary}
                 </Typography>
               )}
-              <Editor
-                editable={false}
-                value={document.content_html}
-                sx={{
-                  minHeight: 0,
-                  border: 0,
-                  opacity: '1 !important',
-                  [`.${editorClasses.toolbar.root}`]: { display: 'none' },
-                  [`.${editorClasses.content.root}`]: {
-                    overflow: 'visible',
-                    bgcolor: 'transparent',
-                    '& .tiptap.ProseMirror': { px: 0 },
-                  },
-                }}
-              />
-            </>
+              <LegalDocumentContent key={document.id} html={document.content_html} />
+            </Box>
           ) : (
             <Alert severity="error">
               ไม่พบเอกสารฉบับเผยแพร่ กรุณาให้ผู้ดูแลเผยแพร่เอกสารฉบับสมบูรณ์

@@ -14,9 +14,11 @@ import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
 import Select from '@mui/material/Select';
+import Tooltip from '@mui/material/Tooltip';
 import MenuItem from '@mui/material/MenuItem';
 import Container from '@mui/material/Container';
 import TextField from '@mui/material/TextField';
+import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import InputAdornment from '@mui/material/InputAdornment';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -32,10 +34,13 @@ import { SplashScreen } from 'src/components/loading-screen';
 import {
   RiApps2Line,
   RiSearchLine,
+  RiRepeatLine,
   RiFacebookFill,
   RiFileCopyLine,
   RiBookOpenLine,
   RiEqualizer2Line,
+  RiExternalLinkLine,
+  RiCheckboxCircleFill,
 } from 'src/components/remix-icon';
 
 import { useAuthContext } from 'src/auth/hooks';
@@ -90,6 +95,19 @@ export function MarketplaceDashboardProductsView() {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [search]);
+  const isMaster = user?.role === 'master_admin';
+  const history = useQuery({
+    queryKey: ['facebook-product-posts', user?.id],
+    enabled: isMaster,
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async ({ signal }): Promise<{ posts: Record<string, string>; partial: boolean }> => {
+      const response = await apiFetch('/api/marketplace/admin/facebook-posts', { signal });
+      if (!response.ok) throw new Error('Facebook history unavailable');
+      return response.json();
+    },
+  });
+  const [newPosts, setNewPosts] = useState<Record<string, string>>({});
   const { data: categories = [...MARKETPLACE_CATEGORIES] } = useQuery({
     queryKey: ['catalog-categories'],
     queryFn: async () => {
@@ -209,6 +227,24 @@ export function MarketplaceDashboardProductsView() {
   return (
     <Container maxWidth={false} sx={{ py: { xs: 3 } }}>
       <Stack spacing={3.5}>
+        {isMaster && (history.isError || history.data?.partial) && (
+          <Alert
+            severity="warning"
+            action={
+              <Button
+                color="inherit"
+                disabled={history.isFetching}
+                onClick={() => void history.refetch()}
+              >
+                {t('dashboardUi.tryAgain')}
+              </Button>
+            }
+          >
+            {currentLang.value.startsWith('en')
+              ? 'Facebook history is incomplete. Check the Page before posting.'
+              : 'ตรวจประวัติ Facebook ได้ไม่ครบ กรุณาเช็กเพจก่อนโพสต์ซ้ำ'}
+          </Alert>
+        )}
         {!!error && (
           <Alert
             severity="error"
@@ -443,7 +479,14 @@ export function MarketplaceDashboardProductsView() {
                   >
                     <MarketplaceProductCard product={product} colorIndex={index} />
                   </Box>
-                  {user?.role === 'master_admin' && <ProductShareActions product={product} />}
+                  {isMaster && (
+                    <ProductShareActions
+                      product={product}
+                      checking={history.isLoading}
+                      postId={newPosts[product.id] ?? history.data?.posts[product.id]}
+                      onPublished={(id) => setNewPosts((prev) => ({ ...prev, [product.id]: id }))}
+                    />
+                  )}
                 </Grid>
               ))}
             </Grid>
@@ -481,16 +524,34 @@ export function MarketplaceDashboardProductsView() {
   );
 }
 
-function ProductShareActions({ product }: { product: MarketplaceProduct }) {
+function ProductShareActions({
+  product,
+  checking,
+  postId,
+  onPublished,
+}: {
+  product: MarketplaceProduct;
+  checking: boolean;
+  postId?: string;
+  onPublished: (id: string) => void;
+}) {
   const { currentLang } = useTranslate('marketplace');
   const english = currentLang.value.startsWith('en');
   const { title, shortDescription } = getLocalizedProduct(product, currentLang.value);
 
   const [posting, setPosting] = useState(false);
-  const [posted, setPosted] = useState(false);
 
   const publish = async () => {
-    if (posting || posted) return;
+    if (posting || checking || product.facebook_share_allowed !== true) return;
+    if (
+      postId &&
+      !window.confirm(
+        english
+          ? 'Publish this product again to E-KRU?'
+          : 'สินค้านี้เคยโพสต์แล้ว ต้องการโพสต์ซ้ำลงเพจ E-KRU หรือไม่?'
+      )
+    )
+      return;
     setPosting(true);
     try {
       const response = await apiFetch(`/api/marketplace/admin/products/${product.id}/facebook`, {
@@ -501,7 +562,7 @@ function ProductShareActions({ product }: { product: MarketplaceProduct }) {
         toast.error(result.message || 'โปรดตรวจเพจ E-KRU ก่อนโพสต์ซ้ำ');
         return;
       }
-      setPosted(true);
+      onPublished(result.postId);
       toast.success(english ? 'Published to E-KRU' : 'โพสต์ลงเพจ E-KRU แล้ว');
     } catch {
       toast.error('ยังยืนยันผลไม่ได้ โปรดตรวจเพจ E-KRU ก่อนโพสต์ซ้ำ');
@@ -531,43 +592,115 @@ function ProductShareActions({ product }: { product: MarketplaceProduct }) {
     }
   };
 
+  const copyLabel = english ? 'Copy caption and link' : 'คัดลอกแคปชันพร้อมลิงก์';
+  const pageLabel = english ? 'Open E-KRU Facebook Page' : 'เปิดเพจ E-KRU';
+  const repostLabel = english ? 'Post again to E-KRU' : 'โพสต์ซ้ำลงเพจ E-KRU';
+  const publishLabel = english ? 'Post to E-KRU' : 'โพสต์ลงเพจ E-KRU';
+  const viewLabel = english ? 'Posted · View post' : 'โพสต์แล้ว · ดูโพสต์';
+
+  if (product.facebook_share_allowed !== true) {
+    return (
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ mt: 1 }}>
+        <Typography variant="caption" color="text.secondary">
+          {english ? 'No Facebook sharing permission' : 'ยังไม่ได้รับอนุญาตให้แชร์บน Facebook'}
+        </Typography>
+        {postId && (
+          <Button size="small" href={`https://www.facebook.com/${encodeURIComponent(postId)}`}
+            target="_blank" rel="noopener noreferrer">
+            {viewLabel}
+          </Button>
+        )}
+      </Stack>
+    );
+  }
+
   return (
-    <Stack direction="row" spacing={1} sx={{ mt: 1 }} useFlexGap flexWrap="wrap">
-      <Button
-        size="small"
-        color="info"
-        variant="soft"
-        startIcon={<RiFacebookFill size={16} />}
-        disabled={posted}
-        loading={posting}
-        aria-label={`${english ? 'Publish now to E-KRU' : 'โพสต์ทันทีลงเพจ E-KRU'} ${title}`}
-        onClick={publish}
-      >
-        {posted
-          ? english
-            ? 'Published'
-            : 'โพสต์แล้ว'
-          : english
-            ? 'Publish now to E-KRU'
-            : 'โพสต์ลงเพจ E-KRU ทันที'}
-      </Button>
-      <Button
-        size="small"
-        href="https://www.facebook.com/profile.php?id=61592805112243"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {english ? 'View Page' : 'ดูเพจ'}
-      </Button>
-      <Button
-        size="small"
-        variant="outlined"
-        startIcon={<RiFileCopyLine size={16} />}
-        aria-label={`${english ? 'Copy caption' : 'คัดลอกแคปชัน'} ${title}`}
-        onClick={copyCaption}
-      >
-        {english ? 'Copy caption' : 'คัดลอกแคปชัน'}
-      </Button>
+    <Stack
+      direction="row"
+      spacing={0.5}
+      alignItems="center"
+      useFlexGap
+      role="group"
+      aria-label={`Facebook · ${title}`}
+      sx={{
+        mt: 1,
+        containerType: 'inline-size',
+        '& .compact-label': { display: 'none' },
+        '@container (max-width: 299px)': {
+          '& .compact-label': { display: 'inline' },
+          '& .full-label': { display: 'none' },
+        },
+        '& .MuiButton-root': {
+          flex: 1,
+          minWidth: 0,
+          minHeight: 36,
+          px: 1,
+          borderRadius: 1.5,
+          lineHeight: 1.35,
+        },
+        '& .MuiIconButton-root': { width: 36, height: 36, borderRadius: 1.5 },
+      }}
+    >
+      {postId ? (
+        <>
+          <Button
+            size="small"
+            color="success"
+            variant="soft"
+            startIcon={<RiCheckboxCircleFill size={17} />}
+            href={`https://www.facebook.com/${encodeURIComponent(postId)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${viewLabel} · ${title}`}
+          >
+            <span className="full-label">{viewLabel}</span>
+            <span className="compact-label">{english ? 'Posted' : 'ดูโพสต์'}</span>
+          </Button>
+          <Tooltip title={repostLabel}>
+            <IconButton
+              aria-label={`${repostLabel} · ${title}`}
+              color="info"
+              loading={posting}
+              onClick={publish}
+            >
+              <RiRepeatLine size={19} />
+            </IconButton>
+          </Tooltip>
+        </>
+      ) : (
+        <Button
+          size="small"
+          color="info"
+          variant="soft"
+          startIcon={<RiFacebookFill size={17} />}
+          disabled={checking}
+          loading={posting}
+          aria-label={`${publishLabel} · ${title}`}
+          onClick={publish}
+        >
+          <span className="full-label">
+            {checking ? (english ? 'Checking…' : 'กำลังตรวจสอบ…') : publishLabel}
+          </span>
+          <span className="compact-label">
+            {checking ? '…' : english ? 'Post to E-KRU' : 'โพสต์ E-KRU'}
+          </span>
+        </Button>
+      )}
+      <Tooltip title={copyLabel}>
+        <IconButton aria-label={`${copyLabel} · ${title}`} onClick={copyCaption}>
+          <RiFileCopyLine size={19} />
+        </IconButton>
+      </Tooltip>
+      <Tooltip title={pageLabel}>
+        <IconButton
+          aria-label={pageLabel}
+          href="https://www.facebook.com/profile.php?id=61592805112243"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <RiExternalLinkLine size={19} />
+        </IconButton>
+      </Tooltip>
     </Stack>
   );
 }

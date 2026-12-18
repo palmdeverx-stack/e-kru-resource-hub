@@ -370,11 +370,13 @@ function LandingBannerSlide({ banner }: { banner: MarketplaceLandingBanner }) {
 export function MarketplaceLandingView({
   initialStats,
   memoMetrics,
+  memoSlug,
   paidMemoTemplate = false,
   memoThumbnail,
 }: {
   initialStats?: PublicStats | null;
   memoThumbnail?: string;
+  memoSlug?: string;
   paidMemoTemplate?: boolean;
   memoMetrics?: { created_count: number; view_count: number };
 }) {
@@ -384,7 +386,9 @@ export function MarketplaceLandingView({
   const documentExamplesPath = paths.marketplace.dashboardDocumentExamples;
   const getDocumentHref = (path: string) =>
     authenticated ? path : `${paths.auth.jwt.signIn}?returnTo=${encodeURIComponent(path)}`;
-  const memoExamplesPath = `${documentExamplesPath}?${new URLSearchParams({ q: 'บันทึกข้อความ' })}`;
+  const memoExamplesPath = `${documentExamplesPath}?${new URLSearchParams(
+    memoSlug ? { openMemo: memoSlug } : { q: 'บันทึกข้อความ' }
+  )}`;
   const formatCount = (value: number) =>
     new Intl.NumberFormat(currentLang.numberFormat.code).format(value);
   const categoriesSection = useNearViewport();
@@ -1221,10 +1225,10 @@ export function MarketplaceLandingView({
                 }}
                 metrics={{
                   created: t('documentCreation.createdCount', {
-                    value: formatCount(memoMetrics?.created_count ?? 0),
+                    value: memoMetrics ? formatCount(memoMetrics.created_count) : '—',
                   }),
                   views: t('documentCreation.viewCount', {
-                    value: formatCount(memoMetrics?.view_count ?? 0),
+                    value: memoMetrics ? formatCount(memoMetrics.view_count) : '—',
                   }),
                 }}
               />

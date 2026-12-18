@@ -142,6 +142,19 @@
     "ยังไม่ได้เพิ่มคำอธิบายร้าน": "No store description yet",
     "ความครบถ้วนของข้อมูล": "Profile completeness",
     "ข้อมูลร้านครบถ้วน พร้อมใช้งาน": "Your store profile is complete.",
+    "กรอกชื่อร้าน": "Enter your store name",
+    "เพิ่มคำอธิบายร้าน": "Add a store description",
+    "อัปโหลดโลโก้ร้าน": "Upload your store logo",
+    "อัปโหลดภาพปกร้าน": "Upload a store cover image",
+    "กรอกชื่อผู้ขาย": "Enter the seller’s name",
+    "กรอกเบอร์โทรศัพท์": "Enter your phone number",
+    "กรอกอีเมลติดต่อ": "Enter a contact email",
+    "เพิ่มบัญชีรับเงิน": "Add a payout account",
+    "อ่านและยอมรับข้อตกลงทั้ง 4 ข้อ": "Read and accept all four agreements",
+    "แนบบัตรประชาชนหรือสำเนาบัตรประชาชน": "Upload your ID card or a copy",
+    "แนบหน้าสมุดบัญชีธนาคาร": "Upload the first page of your bank passbook",
+    "สิ่งที่ต้องทำให้ครบ 100%": "How to reach 100%",
+    "ไปกรอกข้อมูล": "Complete profile",
     "เพิ่มข้อมูลและเอกสารให้ครบเพื่อสร้างความน่าเชื่อถือ": "Complete your information and documents to build trust.",
     "ข้อมูลร้าน": "Store information",
     "ข้อมูลที่แสดงบนหน้าร้าน": "Information displayed on your storefront",
@@ -172,6 +185,7 @@
     "โปรดตรวจสอบชื่อบัญชี เลขบัญชี และธนาคารให้ถูกต้อง หากข้อมูลไม่ตรงกันระบบจะเลื่อนยอดไปรอบโอนถัดไป": "Please check the account name, number, and bank. If they do not match, your payout will be deferred to the next cycle.",
     "ยังไม่มีข้อมูลบัญชีรับเงิน กรุณาแก้ไขข้อมูลร้านค้า": "No payout account information. Please update your store profile.",
     "เอกสารยืนยัน": "Verification documents",
+    "ข้อมูลพื้นฐานครบได้ 80% เพิ่มเป็น 90% เมื่อมีบัตรประชาชนหรือสำเนา และ 100% เมื่อมีหน้าสมุดบัญชีด้วย": "Complete your basic profile for 80%. Add an ID card or copy for 90%, and a bank book page as well for 100%.",
     "เอกสารที่ส่งให้ผู้ดูแลตรวจสอบตอนสมัครเปิดร้าน": "Documents submitted for review with your store application",
     "{{v0}} ไฟล์": "Files: {{v0}}",
     "ดูตัวอย่าง": "Preview",
@@ -707,6 +721,7 @@
     "description": "Discover, buy, and share quality teaching resources from educators and creators nationwide with one E-KRU account.",
     "badges": { "singleAccount": "One E-KRU account", "reviewed": "Reviewed products" },
     "contactLine": "Contact us on LINE OA",
+    "contactFacebook": "E-KRU Facebook Page",
     "support": "Marketplace support",
     "businessHours": "Business hours: {{hours}}",
     "groups": {
@@ -736,6 +751,29 @@
       "cookie": "Cookie Policy",
       "cookieSettings": "Cookie settings"
     }
+  },
+  "adSchedule": {
+    "startsAt": "Starts at",
+    "endsAt": "Ends at",
+    "today": "Today",
+    "cancel": "Cancel",
+    "ok": "OK",
+    "select": "Select date and time",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
+  },
+  "legalPage": {
+    "backToList": "Back to all legal documents",
+    "title": "Legal Documents and Policies",
+    "description": "Current terms and policies for buyers, sellers, schools, and services on E-KRU Marketplace.",
+    "digitalProductLicense": "Digital Product License",
+    "paymentPayoutPolicy": "Payment, Fees & Seller Payout Policy",
+    "productContentPolicy": "Product & Content Policy",
+    "complaintDisputePolicy": "Complaint & Dispute Resolution Policy",
+    "childDataPolicy": "Child & Student Data Policy",
+    "dataProcessingAgreement": "Data Processing Agreement (DPA)",
+    "subscriptionPolicy": "Subscription & Renewal Policy",
+    "productSubmissionTerms": "Product Submission Terms"
   },
   "aboutPage": {
     "seo": {

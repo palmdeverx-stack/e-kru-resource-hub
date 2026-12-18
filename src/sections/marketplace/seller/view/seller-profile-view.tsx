@@ -21,7 +21,6 @@ import Container from '@mui/material/Container';
 import { useTheme } from '@mui/material/styles';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
-import { amber, deepOrange } from '@mui/material/colors';
 import LinearProgress from '@mui/material/LinearProgress';
 
 import { paths } from 'src/routes/paths';
@@ -40,19 +39,36 @@ import {
   RiShieldCheckLine,
   RiInformationLine,
   RiVerifiedBadgeFill,
+  RiVerifiedBadgeLine,
   RiCheckboxCircleLine,
+  RiCheckboxBlankCircleLine,
 } from 'src/components/remix-icon';
 
 import { useAuthContext } from 'src/auth/hooks';
 
 import { getSeller } from '../../shared/api';
 import { ThaiBankLogo } from '../../shared/bank-logo';
+import { getSellerCompletionStyles } from './seller-completion-styles';
 import { useDashboardLocale } from '../../shared/use-dashboard-locale';
 import {
   isSellerProfileVerified,
   isSystemMarketplaceSeller,
-  getSellerProfileCompletion,
+  getSellerCompletionDetails,
 } from '../../shared/seller-completion';
+
+const completionLabels = {
+  display_name: 'กรอกชื่อร้าน',
+  bio: 'เพิ่มคำอธิบายร้าน',
+  logo_url: 'อัปโหลดโลโก้ร้าน',
+  cover_url: 'อัปโหลดภาพปกร้าน',
+  seller_name: 'กรอกชื่อผู้ขาย',
+  phone: 'กรอกเบอร์โทรศัพท์',
+  contact_email: 'กรอกอีเมลติดต่อ',
+  payout: 'เพิ่มบัญชีรับเงิน',
+  agreements: 'อ่านและยอมรับข้อตกลงทั้ง 4 ข้อ',
+  identity: 'แนบบัตรประชาชนหรือสำเนาบัตรประชาชน',
+  bank: 'แนบหน้าสมุดบัญชีธนาคาร',
+};
 
 const DocumentPreviewDialog = dynamic(() =>
   import('../../shared/document-preview-dialog').then((module) => module.DocumentPreviewDialog)
@@ -120,17 +136,16 @@ export function MarketplaceSellerProfileView() {
   });
   const seller = data?.seller ?? null;
   const error = loadError?.message ?? '';
-  const completion = useMemo(() => (seller ? getSellerProfileCompletion(seller) : 0), [seller]);
-  const completionTone =
-    completion <= 20
-      ? { main: theme.vars.palette.error.main, text: theme.vars.palette.error.dark, light: theme.vars.palette.error.lighter }
-      : completion <= 40
-        ? { main: deepOrange[500], text: deepOrange[800], light: deepOrange[50] }
-        : completion <= 60
-          ? { main: amber[500], text: amber[900], light: amber[50] }
-          : completion <= 80
-            ? { main: theme.vars.palette.success.main, text: theme.vars.palette.success.dark, light: theme.vars.palette.success.lighter }
-            : { main: theme.vars.palette.info.main, text: theme.vars.palette.info.dark, light: theme.vars.palette.info.lighter };
+  const { score: completion, missing } = useMemo(
+    () => getSellerCompletionDetails(seller ?? {}),
+    [seller]
+  );
+  const verified = isSellerProfileVerified(completion);
+  const VerifyIcon = verified ? RiVerifiedBadgeFill : RiVerifiedBadgeLine;
+  const verificationLabel = verified
+    ? tx('ร้านค้าที่ผ่านการตรวจสอบ')
+    : tx('ข้อมูลพื้นฐานครบได้ 80% เพิ่มเป็น 90% เมื่อมีบัตรประชาชนหรือสำเนา และ 100% เมื่อมีหน้าสมุดบัญชีด้วย');
+  const completionStyles = getSellerCompletionStyles(theme, completion, seller?.status === 'pending');
   const verificationDocuments = useMemo(
     () =>
       seller?.documents?.filter((document) =>
@@ -308,7 +323,7 @@ export function MarketplaceSellerProfileView() {
               <Typography variant="h3" sx={{ fontSize: { xs: 26, md: 40 } }}>
                 {seller.display_name}
               </Typography>
-              {isSellerProfileVerified(completion) && (
+              {verified && (
                 <RiVerifiedBadgeFill
                   size={26}
                   color={theme.palette.primary.main}
@@ -346,45 +361,55 @@ export function MarketplaceSellerProfileView() {
           <Stack spacing={3} sx={{ position: { lg: 'sticky' }, top: { lg: 96 } }}>
             <Card
               variant="outlined"
-              sx={{ p: { xs: 2.5, sm: 3 }, borderRadius: 2.5, boxShadow: 'none' }}
+              sx={{ p: { xs: 2.5, sm: 3 }, borderRadius: 2.5 }}
             >
-              <Stack direction="row" spacing={2} justifyContent="space-between" alignItems="center">
-                <Typography variant="subtitle1" sx={{ lineHeight: 1.5 }}>
+              <Stack direction="row" spacing={1.25} alignItems="center">
+                <Tooltip title={verificationLabel}>
+                  <Box
+                    component="span"
+                    role="img"
+                    aria-label={verificationLabel}
+                    sx={{ display: 'flex', color: verified ? 'primary.main' : 'text.disabled' }}
+                  >
+                    <VerifyIcon size={40} aria-hidden />
+                  </Box>
+                </Tooltip>
+                <Typography variant="subtitle1" sx={{ flex: 1, lineHeight: 1.5 }}>
                   {tx('ความครบถ้วนของข้อมูล')}
                 </Typography>
-                <Box
-                  sx={{
-                    px: 1.25,
-                    py: 0.5,
-                    flexShrink: 0,
-                    borderRadius: 1.5,
-                    bgcolor: completionTone.light,
-                    color: completionTone.text,
-                  }}
-                >
-                  <Typography variant="subtitle1" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {completion}%
-                  </Typography>
-                </Box>
+                <Typography variant="subtitle1" sx={completionStyles.badge}>
+                  {completion}%
+                </Typography>
               </Stack>
               <LinearProgress
                 variant="determinate"
                 value={completion}
                 aria-label={tx('ความครบถ้วนของข้อมูล')}
-                sx={{
-                  height: 8,
-                  mt: 2,
-                  mb: 1.5,
-                  borderRadius: 8,
-                  bgcolor: completionTone.light,
-                  '& .MuiLinearProgress-bar': { borderRadius: 8, bgcolor: completionTone.main },
-                }}
+                sx={{ ...completionStyles.bar, mt: 2, mb: 1.5 }}
               />
-              <Typography variant="body2" color="text.secondary">
-                {completion === 100
-                  ? tx('ข้อมูลร้านครบถ้วน พร้อมใช้งาน')
-                  : tx('เพิ่มข้อมูลและเอกสารให้ครบเพื่อสร้างความน่าเชื่อถือ')}
-              </Typography>
+              {missing.length ? (
+                <Stack spacing={1.25}>
+                  <Typography variant="subtitle2">{tx('สิ่งที่ต้องทำให้ครบ 100%')}</Typography>
+                  <Stack component="ul" spacing={1} sx={{ m: 0, p: 0, listStyle: 'none' }}>
+                    {missing.map((key) => (
+                      <Stack key={key} component="li" direction="row" spacing={1} alignItems="flex-start">
+                        <Box sx={{ color: 'text.disabled', flexShrink: 0, display: 'flex', pt: 0.25 }}>
+                          <RiCheckboxBlankCircleLine size={16} aria-hidden />
+                        </Box>
+                        <Typography variant="body2">{tx(completionLabels[key])}</Typography>
+                      </Stack>
+                    ))}
+                  </Stack>
+                  <Button component={RouterLink} href={paths.marketplace.sellerProfileEdit}
+                    variant="soft" color="primary" startIcon={<RiEditLine />}>
+                    {tx('ไปกรอกข้อมูล')}
+                  </Button>
+                </Stack>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  {tx('ข้อมูลร้านครบถ้วน พร้อมใช้งาน')}
+                </Typography>
+              )}
             </Card>
 
             <SectionCard
@@ -593,7 +618,9 @@ export function MarketplaceSellerProfileView() {
 
             <SectionCard
               title={tx('เอกสารยืนยัน')}
-              description={tx('เอกสารที่ส่งให้ผู้ดูแลตรวจสอบตอนสมัครเปิดร้าน')}
+              description={tx(
+                'ข้อมูลพื้นฐานครบได้ 80% เพิ่มเป็น 90% เมื่อมีบัตรประชาชนหรือสำเนา และ 100% เมื่อมีหน้าสมุดบัญชีด้วย'
+              )}
               icon={<RiFileTextLine />}
               action={
                 <Chip

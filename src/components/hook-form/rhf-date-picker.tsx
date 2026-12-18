@@ -141,6 +141,7 @@ export function RHFDateTimePicker({
   name,
   label,
   required,
+  slots,
   slotProps,
   ...other
 }: PickerProps<DateTimePickerProps>) {
@@ -164,6 +165,7 @@ export function RHFDateTimePicker({
             const parsedValue = dayjs(newValue);
             field.onChange(parsedValue.isValid() ? parsedValue.format() : newValue);
           }}
+          slots={{ openPickerIcon: DatePickerOpenIcon, ...slots }}
           slotProps={{
             ...slotProps,
             textField: {

@@ -28,7 +28,7 @@ export const getPublicProductSeo = cache(async (id: string) => {
   const { data: product, error } = await supabaseAdmin
     .from('marketplace_products')
     .select(
-      'id, title, title_en, short_description, short_description_en, description, description_en, price, currency, cover_url, updated_at, seller:marketplace_sellers!inner(display_name, display_name_en, status, owner_role), images:marketplace_product_images(id, storage_bucket, storage_path, is_cover, position), reviews:marketplace_product_reviews(rating)'
+      'id, title, title_en, short_description, short_description_en, description, description_en, price, currency, cover_url, facebook_share_allowed, updated_at, seller:marketplace_sellers!inner(display_name, display_name_en, status, owner_role), images:marketplace_product_images(id, storage_bucket, storage_path, is_cover, position), reviews:marketplace_product_reviews(rating)'
     )
     .eq('id', id)
     .eq('status', 'published')
@@ -50,6 +50,7 @@ export const getPublicProductSeo = cache(async (id: string) => {
       Number(Boolean(right.is_cover)) - Number(Boolean(left.is_cover)) ||
       Number(left.position ?? 0) - Number(right.position ?? 0)
   );
+  const cover = images[0];
   const ratings = (product.reviews ?? [])
     .map((review) => Number(review.rating))
     .filter((rating) => Number.isFinite(rating));
@@ -68,7 +69,12 @@ export const getPublicProductSeo = cache(async (id: string) => {
       `Teaching resource from ${seller?.display_name_en || seller?.display_name || 'E-KRU Marketplace'}`,
     price: Number(product.price),
     currency: product.currency,
-    image: images[0]?.url || resolved.cover_url || null,
+    facebookShareAllowed: product.facebook_share_allowed === true,
+    shareCover:
+      cover?.storage_bucket === 'marketplace-product-covers'
+        ? { id: cover.id, path: cover.storage_path }
+        : null,
+    image: cover?.url || resolved.cover_url || null,
     sellerName: seller?.display_name ?? 'E-KRU Marketplace',
     sellerNameEn: seller?.display_name_en || seller?.display_name || 'E-KRU Marketplace',
     reviewCount: ratings.length,

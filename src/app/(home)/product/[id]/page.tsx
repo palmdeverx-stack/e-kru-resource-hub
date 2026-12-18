@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 
 import { detectLanguage, getServerTranslations } from 'src/locales/server';
 
+import { SHARE_SIZE } from 'src/sections/marketplace/seo/share-image';
 import { getPublicProductSeo } from 'src/sections/marketplace/seo/server';
 import { getPublicPlatformSettings } from 'src/sections/marketplace/admin/server/platform-settings';
 import { MarketplaceProductPageView } from 'src/sections/marketplace/catalog/view/product-page-view';
@@ -36,8 +37,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const path = `/product/${encodeURIComponent(product.id)}`;
   const productTitle = lang === 'en' && product.titleEn?.trim() ? product.titleEn : product.title;
   const productDescription = lang === 'en' ? product.descriptionEn : product.description;
-  const shareImage = product.image || settings?.og_image_url || MARKETPLACE_OG_IMAGE_URL;
-  const images = [{ url: shareImage, width: 1080, height: 1080, alt: productTitle }];
+  const shareImage = product.shareCover
+    ? absoluteMarketplaceUrl(`${path}/share.jpg?v=${encodeURIComponent(product.shareCover.id)}`)
+    : product.image || settings?.og_image_url || MARKETPLACE_OG_IMAGE_URL;
+  const images = [
+    { url: shareImage, alt: productTitle, ...(product.shareCover ? SHARE_SIZE : {}) },
+  ];
 
   return {
     title: `${productTitle} | ${platformName}`,

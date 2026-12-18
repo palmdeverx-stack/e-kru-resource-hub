@@ -25,7 +25,7 @@ async function run(options = {}) {
     requireRole: (_, roles) => roles.includes(options.role ?? 'master_admin'),
     isActiveTokenAccount: async () => !options.revoked,
     isActionAllowed: async () => !options.duplicate,
-    getPublicProductSeo: async () => (options.hidden ? null : { title: 'ใบงาน', price: 59 }),
+    getPublicProductSeo: async () => (options.hidden ? null : { title: 'ใบงาน', price: 59, facebookShareAllowed: 'consent' in options ? options.consent : true }),
   };
   vm.runInNewContext(code, {
     exports,
@@ -44,6 +44,11 @@ async function run(options = {}) {
     fetch: async (url, init) => {
       calls.push({ url, init });
       if (options.timeout) throw new Error('test-token');
+      if (options.meta)
+        return Response.json(
+          { error: { message: 'test-token', ...options.meta } },
+          { status: 401 }
+        );
       return options.reject
         ? Response.json({ error: 'test-token' }, { status: 400 })
         : Response.json({ id: '123_456' });
@@ -74,6 +79,9 @@ test('rejects invalid requests before contacting Meta', async () => {
     [{ revoked: true }, 403],
     [{ id: 'bad' }, 400],
     [{ hidden: true }, 404],
+    [{ consent: false }, 403],
+    [{ consent: undefined }, 403],
+    [{ consent: 'true' }, 403],
     [{ duplicate: true }, 429],
     [{ disabled: true }, 503],
   ]) {
@@ -88,5 +96,19 @@ test('does not retry or leak provider errors', async () => {
     const { status, calls } = await run(options);
     assert.equal(status, 502);
     assert.equal(calls.length, 1);
+  }
+});
+
+test('explains expired tokens, permissions and throttling without echoing Meta details', async () => {
+  for (const [meta, expected] of [
+    [{ code: 190, error_subcode: 463 }, /หมดอายุ.*190\/463/],
+    [{ code: 200 }, /pages_manage_posts/],
+    [{ code: 4 }, /จำกัดจำนวน/],
+    [{ code: 'test-token', error_subcode: 'test-token' }, /HTTP 401/],
+  ]) {
+    const { status, result, calls } = await run({ meta });
+    assert.equal(status, 502);
+    assert.equal(calls.length, 1);
+    assert.match(result.message, expected);
   }
 });

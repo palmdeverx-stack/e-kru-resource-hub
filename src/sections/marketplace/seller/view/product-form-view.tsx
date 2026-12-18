@@ -63,6 +63,7 @@ import {
   RiGiftLine,
   RiSaveLine,
   RiImageAddLine,
+  RiDeleteBinLine,
   RiFileList3Line,
   RiPriceTag3Line,
   RiArrowLeftLine,
@@ -396,6 +397,7 @@ export function MarketplaceProductFormView({
         documentTemplateSlug: product.document_template_slug ?? '',
         title: product.title ?? '',
         titleEn: product.title_en ?? '',
+        facebookShareAllowed: product.facebook_share_allowed === true,
         shortDescription: product.short_description ?? '',
         shortDescriptionEn: product.short_description_en ?? '',
         description: product.description ?? '',
@@ -711,6 +713,7 @@ export function MarketplaceProductFormView({
   ): ProductInput => ({
     title: form.title.trim(),
     titleEn: form.titleEn.trim() || undefined,
+    facebookShareAllowed: form.facebookShareAllowed,
     shortDescription: form.shortDescription.trim() || undefined,
     shortDescriptionEn: form.shortDescriptionEn.trim() || undefined,
     description: form.description,
@@ -781,6 +784,7 @@ export function MarketplaceProductFormView({
       ...(officialSellerId && { officialSellerId }),
       title: form.title.trim(),
       titleEn: form.titleEn.trim() || undefined,
+      facebookShareAllowed: form.facebookShareAllowed,
       shortDescription: form.shortDescription.trim() || undefined,
       shortDescriptionEn: form.shortDescriptionEn.trim() || undefined,
       description: form.description,
@@ -1650,7 +1654,7 @@ export function MarketplaceProductFormView({
                         }
                         sx={{ mt: 1 }}
                       >
-                        <RemixIcon icon="mingcute:close-line" width={18} />
+                        <RiDeleteBinLine size={18} />
                       </IconButton>
                     </Stack>
                   ))}
@@ -2741,7 +2745,7 @@ export function MarketplaceProductFormView({
                           }
                           sx={{ mt: { sm: 1 } }}
                         >
-                          <RemixIcon icon="mingcute:close-line" width={18} />
+                          <RiDeleteBinLine size={18} />
                         </IconButton>
                       </Stack>
                     );
@@ -2923,6 +2927,9 @@ export function MarketplaceProductFormView({
                 }
                 helperText={
                   <Typography variant="caption" color="text.secondary">
+                    <Box component="span" sx={{ display: 'block', fontWeight: 600 }}>
+                      ขนาดแนะนำ 1,600 × 1,000 พิกเซล (16:10)
+                    </Box>
                     {pendingCover
                       ? 'กำลังแสดงตัวอย่าง · รูปจะอัปโหลดเมื่อกดบันทึก'
                       : coverImage
@@ -3023,6 +3030,32 @@ export function MarketplaceProductFormView({
                   ข้อมูลครบถ้วน พร้อมส่งให้ผู้ดูแลตรวจสอบ
                 </Alert>
               )}
+
+              <FormControlLabel
+                sx={{ mt: 2, mr: 0, alignItems: 'flex-start' }}
+                control={
+                  <Checkbox
+                    checked={form.facebookShareAllowed}
+                    disabled={saving}
+                    onChange={(_, checked) =>
+                      setValue('facebookShareAllowed', checked, { shouldDirty: true })
+                    }
+                    sx={{ flexShrink: 0, width: 40, height: 40, mt: -1 }}
+                  />
+                }
+                label={
+                  <Stack spacing={0.5} sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      อนุญาตให้ E-KRU แชร์ภาพหรือเนื้อหาของสินค้านี้บนเพจ Facebook ของ E-KRU
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      ไม่บังคับ · ยกเลิกได้โดยเอาเครื่องหมายออกแล้วบันทึก
+                      การยกเลิกจะไม่ลบโพสต์เดิม
+                    </Typography>
+                  </Stack>
+                }
+                disableTypography
+              />
 
               <Alert severity="info" variant="outlined" sx={{ mt: 2 }}>
                 ก่อนส่งตรวจ ระบบจะแสดงเงื่อนไขการเผยแพร่สินค้าและนโยบายฉบับล่าสุดให้ตรวจสอบตาม{' '}

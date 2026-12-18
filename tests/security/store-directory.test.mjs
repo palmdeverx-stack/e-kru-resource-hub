@@ -19,7 +19,7 @@ function fixture(directoryResult) {
     phone: '0000000000', contact_email: 'private@example.test',
     seller_agreement_accepted_at: '2026-01-01', copyright_confirmed_at: '2026-01-01',
     fee_agreement_accepted_at: '2026-01-01', pdpa_accepted_at: '2026-01-01',
-    document_count: [{ count: 1 }], payout_count: [{ count: 1 }],
+    documents: [{ document_type: "identity_card" }, { document_type: "bank_book" }], payout_count: [{ count: 1 }],
   });
   const enrichedIds = [];
   const mocks = {
@@ -55,6 +55,7 @@ function fixture(directoryResult) {
   const directory = load('src/sections/marketplace/seller/server/public-store-directory.ts', {
     'next/cache': { unstable_cache: fn => fn },
     'src/lib/supabase-admin': mocks['src/lib/supabase-admin'],
+    './seller-completion': { getSellerProfileCompletionsByIds: async ids => new Map(ids.map(id => [id, 80])) },
     './seller-badges': mocks['src/sections/marketplace/seller/server/seller-badges'],
     '../../shared/seller-completion': completion,
   });
@@ -87,20 +88,21 @@ test('searching for official stores returns an empty directory result', async ()
 });
 
 
-test('completion uses aggregate document counts without exposing private seller fields', async () => {
+test('completion uses document types without exposing private seller fields', async () => {
   const result = await fixture().get('limit=2');
   for (const store of result.body.stores) {
     assert.equal(store.profile_completion, 100);
-    for (const key of ['seller_name', 'phone', 'contact_email', 'document_count', 'payout_count', 'owner_role'])
+    for (const key of ['seller_name', 'phone', 'contact_email', 'documents', 'payout_count', 'owner_role'])
       assert.equal(store[key], undefined, key);
   }
 });
 
 test('directory uses the combined RPC without legacy enrichment when available', async () => {
-  const api = fixture({ data: { stores: [{ id: 'rpc-store' }], total: 1, page: 1, totalPages: 1 }, error: null });
+  const api = fixture({ data: { stores: [{ id: 'rpc-store', profile_completion: 100 }], total: 1, page: 1, totalPages: 1 }, error: null });
   const response = await api.get('');
   assert.equal(response.status, 200);
   assert.equal(response.body.stores[0].id, 'rpc-store');
+  assert.equal(response.body.stores[0].profile_completion, 80);
   assert.equal(api.enrichedIds.length, 0);
 });
 

@@ -287,6 +287,7 @@ export type MarketplaceProduct = {
   title_en?: string | null;
   description: string;
   description_en?: string | null;
+  facebook_share_allowed?: boolean;
   short_description?: string | null;
   short_description_en?: string | null;
   subject_label?: string | null;
@@ -576,6 +577,7 @@ export type ProductInput = {
   titleEn?: string;
   description?: string;
   descriptionEn?: string;
+  facebookShareAllowed?: boolean;
   shortDescription?: string;
   shortDescriptionEn?: string;
   category?: string;

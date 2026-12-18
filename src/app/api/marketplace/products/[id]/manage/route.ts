@@ -119,6 +119,9 @@ export async function PATCH(request: Request, { params }: Context) {
   }
 
   const body = await request.json();
+  if (body.facebookShareAllowed !== undefined && typeof body.facebookShareAllowed !== 'boolean') {
+    return NextResponse.json({ message: 'ค่าการอนุญาตแชร์บน Facebook ไม่ถูกต้อง' }, { status: 400 });
+  }
   const visibilityAction = String(body.visibilityAction ?? '');
 
   if (visibilityAction === 'hide' || visibilityAction === 'restore') {
@@ -175,6 +178,9 @@ export async function PATCH(request: Request, { params }: Context) {
   }
   if (body.titleEn !== undefined) {
     update.title_en = String(body.titleEn).trim() || null;
+  }
+  if (body.facebookShareAllowed !== undefined) {
+    update.facebook_share_allowed = body.facebookShareAllowed;
   }
   if (body.shortDescription !== undefined) {
     const shortDescription = String(body.shortDescription).trim();

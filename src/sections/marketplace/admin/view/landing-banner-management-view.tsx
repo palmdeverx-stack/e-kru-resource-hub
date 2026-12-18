@@ -27,15 +27,22 @@ import DialogContent from '@mui/material/DialogContent';
 import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
 
+import { paths } from 'src/routes/paths';
+import { RouterLink } from 'src/routes/components';
+
 import { formatThaiDateTime } from 'src/utils/timezone';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
 import { SplashScreen } from 'src/components/loading-screen';
 import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
-import { RiAddLine , RiEditLine, RiImageLine, RiSearchLine, RiDeleteBinLine } from 'src/components/remix-icon';
-
-import { LandingBannerDialog } from './landing-banner-dialog';
+import {
+  RiAddLine,
+  RiEditLine,
+  RiImageLine,
+  RiSearchLine,
+  RiDeleteBinLine,
+} from 'src/components/remix-icon';
 
 async function parseResponse(response: Response) {
   const result = await response.json();
@@ -59,8 +66,6 @@ export function LandingBannerManagementView() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<MarketplaceLandingBanner | null>(null);
   const [deleting, setDeleting] = useState<MarketplaceLandingBanner | null>(null);
 
   const load = useCallback(async () => {
@@ -132,10 +137,8 @@ export function LandingBannerManagementView() {
         <Button
           variant="contained"
           startIcon={<RiAddLine />}
-          onClick={() => {
-            setEditing(null);
-            setDialogOpen(true);
-          }}
+          component={RouterLink}
+          href={paths.marketplace.landingBannerNew}
         >
           เพิ่มแบนเนอร์
         </Button>
@@ -227,10 +230,8 @@ export function LandingBannerManagementView() {
                     <TableCell align="right">
                       <IconButton
                         aria-label="แก้ไข"
-                        onClick={() => {
-                          setEditing(item);
-                          setDialogOpen(true);
-                        }}
+                        component={RouterLink}
+                        href={paths.marketplace.landingBannerEdit(item.id)}
                       >
                         <RiEditLine />
                       </IconButton>
@@ -243,7 +244,9 @@ export function LandingBannerManagementView() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} align="center" sx={{ py: 8 }}>
-                    {searchTerm ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีแบนเนอร์ หน้าหลักจะแสดงเฉพาะ Hero เดิม'}
+                    {searchTerm
+                      ? 'ไม่พบรายการที่ค้นหา'
+                      : 'ยังไม่มีแบนเนอร์ หน้าหลักจะแสดงเฉพาะ Hero เดิม'}
                   </TableCell>
                 </TableRow>
               )}
@@ -266,17 +269,6 @@ export function LandingBannerManagementView() {
           />
         )}
       </Card>
-
-      <LandingBannerDialog
-        open={dialogOpen}
-        banner={editing}
-        onClose={() => setDialogOpen(false)}
-        onSaved={async (successMessage) => {
-          setMessage(successMessage);
-          setError('');
-          await load();
-        }}
-      />
 
       <Dialog open={Boolean(deleting)} onClose={() => setDeleting(null)} maxWidth="xs" fullWidth>
         <DialogTitle>ลบแบนเนอร์นี้หรือไม่</DialogTitle>

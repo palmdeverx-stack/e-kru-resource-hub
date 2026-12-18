@@ -78,7 +78,7 @@ export async function GET(request: Request) {
     const summaryQuery = supabaseAdmin
       .from('marketplace_sellers')
       .select(
-        'id, owner_id, owner_role, display_name, bio, logo_url, cover_url, seller_name, phone, contact_email, status, is_hidden, profile_review_status, profile_rejection_reason, rejection_reason, seller_agreement_accepted_at, copyright_confirmed_at, fee_agreement_accepted_at, pdpa_accepted_at, document_count:marketplace_seller_documents(count), payout_count:marketplace_seller_payout_accounts(count)'
+        'id, owner_id, owner_role, display_name, bio, logo_url, cover_url, seller_name, phone, contact_email, status, is_hidden, profile_review_status, profile_rejection_reason, rejection_reason, seller_agreement_accepted_at, copyright_confirmed_at, fee_agreement_accepted_at, pdpa_accepted_at, documents:marketplace_seller_documents(document_type), payout_count:marketplace_seller_payout_accounts(count)'
       )
     const official = caller.role === 'master_admin' ? await getEkruSystemSeller() : null;
     if (official?.error) {
@@ -91,7 +91,7 @@ export async function GET(request: Request) {
       : await summaryQuery.eq('owner_id', caller.sub).maybeSingle();
     if (summaryError) return NextResponse.json({ message: 'โหลดข้อมูลร้านค้าไม่สำเร็จ' }, { status: 500 });
     if (summary) {
-      const { document_count, payout_count, ...seller } = summary;
+      const { documents, payout_count, ...seller } = summary;
       const count = (value: unknown) => {
         const row = Array.isArray(value) ? value[0] : value;
         return Number((row as { count?: number } | null)?.count ?? 0);
@@ -99,7 +99,8 @@ export async function GET(request: Request) {
       return NextResponse.json({
         seller: {
           ...seller,
-          has_documents: count(document_count) > 0,
+          has_documents: Boolean(documents?.length),
+          document_types: documents?.map((doc) => doc.document_type) ?? [],
           has_payout_account: count(payout_count) > 0,
         },
       });

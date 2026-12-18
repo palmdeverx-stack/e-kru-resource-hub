@@ -7,7 +7,7 @@ import ts from 'typescript';
 function route(file, { role = 'marketplace_user', summary = true } = {}) {
   const calls = [];
   const query = { select: columns => { calls.push(columns); return query; }, eq: () => query,
-    maybeSingle: async () => ({ data: summary ? { id: 'seller', status: 'active', document_count: [{ count: 2 }], payout_count: { count: 1 } } : { allow_seller_notifications: true } }),
+    maybeSingle: async () => ({ data: summary ? { id: 'seller', status: 'active', documents: [{ document_type: 'identity_card' }], payout_count: { count: 1 } } : { allow_seller_notifications: true } }),
   };
   const mocks = {
     'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
@@ -19,11 +19,12 @@ function route(file, { role = 'marketplace_user', summary = true } = {}) {
   return { ...exports, calls };
 }
 
-test('dashboard seller summary uses one query with counts instead of private relations', async () => {
+test('dashboard seller summary uses one query with document types and payout count', async () => {
   const api = route('src/app/api/marketplace/seller/route.ts');
   const response = await api.GET({ url: 'https://example.test/seller?summary=1' });
   assert.equal(response.status, 200);
   assert.equal(response.body.seller.has_documents, true);
+  assert.equal(response.body.seller.document_types[0], 'identity_card');
   assert.equal(response.body.seller.has_payout_account, true);
   assert.equal(response.body.seller.document_count, undefined);
   assert.equal(response.body.seller.payout_account, undefined);

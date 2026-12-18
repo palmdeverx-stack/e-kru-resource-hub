@@ -24,13 +24,17 @@ import DialogContent from '@mui/material/DialogContent';
 import InputAdornment from '@mui/material/InputAdornment';
 import TableContainer from '@mui/material/TableContainer';
 
+import { paths } from 'src/routes/paths';
+import { RouterLink } from 'src/routes/components';
+
 import { formatThaiDateTime } from 'src/utils/timezone';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
 import { SplashScreen } from 'src/components/loading-screen';
 import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
-import { RiAddLine ,
+import {
+  RiAddLine,
   RiEditLine,
   RiSearchLine,
   RiDeleteBinLine,
@@ -39,9 +43,8 @@ import { RiAddLine ,
 
 import {
   type PopupAnnouncement,
-  PopupAnnouncementDialog,
   ANNOUNCEMENT_AUDIENCE_LABELS,
-} from './popup-announcement-dialog';
+} from './popup-announcement-form-view';
 
 async function parseResponse(response: Response) {
   const result = await response.json();
@@ -58,8 +61,6 @@ export function PopupAnnouncementManagementView() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState<PopupAnnouncement | null>(null);
   const [deleting, setDeleting] = useState<PopupAnnouncement | null>(null);
 
   const load = useCallback(async () => {
@@ -81,16 +82,6 @@ export function PopupAnnouncementManagementView() {
     void load();
   }, [load]);
 
-  const openCreate = () => {
-    setEditing(null);
-    setDialogOpen(true);
-  };
-
-  const openEdit = (item: PopupAnnouncement) => {
-    setEditing(item);
-    setDialogOpen(true);
-  };
-
   const remove = async () => {
     if (!deleting) return;
     setSaving(true);
@@ -111,7 +102,10 @@ export function PopupAnnouncementManagementView() {
 
   const searchTerm = search.trim().toLowerCase();
   const filteredItems = items.filter((item) =>
-    [item.title, ANNOUNCEMENT_AUDIENCE_LABELS[item.audience]].join(' ').toLowerCase().includes(searchTerm)
+    [item.title, ANNOUNCEMENT_AUDIENCE_LABELS[item.audience]]
+      .join(' ')
+      .toLowerCase()
+      .includes(searchTerm)
   );
   const activePage = Math.min(page, Math.max(0, Math.ceil(filteredItems.length / rowsPerPage) - 1));
   const paginatedItems = filteredItems.slice(
@@ -138,7 +132,12 @@ export function PopupAnnouncementManagementView() {
             จัดการเนื้อหา รูป ช่วงเวลา กลุ่มผู้ชม และลำดับการแสดงประกาศ
           </Typography>
         </Box>
-        <Button variant="contained" startIcon={<RiAddLine />} onClick={openCreate}>
+        <Button
+          variant="contained"
+          startIcon={<RiAddLine />}
+          component={RouterLink}
+          href={paths.marketplace.popupAnnouncementNew}
+        >
           สร้างประกาศ
         </Button>
       </Stack>
@@ -234,7 +233,11 @@ export function PopupAnnouncementManagementView() {
                       />
                     </TableCell>
                     <TableCell align="right">
-                      <IconButton aria-label="แก้ไข" onClick={() => openEdit(item)}>
+                      <IconButton
+                        aria-label="แก้ไข"
+                        component={RouterLink}
+                        href={paths.marketplace.popupAnnouncementEdit(item.id)}
+                      >
                         <RiEditLine />
                       </IconButton>
                       <IconButton color="error" aria-label="ลบ" onClick={() => setDeleting(item)}>
@@ -269,17 +272,6 @@ export function PopupAnnouncementManagementView() {
           />
         )}
       </Card>
-
-      <PopupAnnouncementDialog
-        open={dialogOpen}
-        announcement={editing}
-        onClose={() => setDialogOpen(false)}
-        onSaved={async (successMessage) => {
-          setMessage(successMessage);
-          setError('');
-          await load();
-        }}
-      />
 
       <Dialog open={Boolean(deleting)} onClose={() => setDeleting(null)} maxWidth="xs" fullWidth>
         <DialogTitle>ลบประกาศนี้หรือไม่</DialogTitle>

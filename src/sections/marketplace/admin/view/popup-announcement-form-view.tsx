@@ -7,21 +7,29 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 
 import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
+import Card from '@mui/material/Card';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
 import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
+import Divider from '@mui/material/Divider';
 import MenuItem from '@mui/material/MenuItem';
+import Container from '@mui/material/Container';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
+
+import { paths } from 'src/routes/paths';
+import { useRouter } from 'src/routes/hooks';
+import { RouterLink } from 'src/routes/components';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
 import { Upload } from 'src/components/upload';
+import { toast } from 'src/components/snackbar';
 import { Form, Field } from 'src/components/hook-form';
+import { RiArrowLeftLine } from 'src/components/remix-icon';
+
+import { AdScheduleFields } from './ad-schedule-fields';
 
 export type AnnouncementAudience = 'all' | 'authenticated' | 'guests' | 'roles';
 export type AnnouncementRole =
@@ -157,14 +165,8 @@ async function parseResponse(response: Response) {
   return result;
 }
 
-type Props = {
-  open: boolean;
-  announcement: PopupAnnouncement | null;
-  onClose: () => void;
-  onSaved: (message: string) => void | Promise<void>;
-};
-
-export function PopupAnnouncementDialog({ open, announcement, onClose, onSaved }: Props) {
+export function PopupAnnouncementFormView({ announcement }: { announcement?: PopupAnnouncement }) {
+  const router = useRouter();
   const [uploading, setUploading] = useState(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [submitError, setSubmitError] = useState('');
@@ -172,43 +174,33 @@ export function PopupAnnouncementDialog({ open, announcement, onClose, onSaved }
 
   const methods = useForm<PopupAnnouncementFormValues>({
     resolver: zodResolver(PopupAnnouncementSchema),
-    defaultValues: EMPTY_VALUES,
+    defaultValues: announcement
+      ? {
+          title: announcement.title,
+          message: announcement.message,
+          imageUrl: announcement.image_url ?? '',
+          linkUrl: announcement.link_url ?? '',
+          buttonLabel: announcement.button_label ?? '',
+          audience: announcement.audience,
+          roleTargets: announcement.role_targets ?? [],
+          priority: announcement.priority,
+          isActive: announcement.is_active,
+          startsAt: announcement.starts_at,
+          endsAt: announcement.ends_at,
+        }
+      : EMPTY_VALUES,
   });
   const {
-    reset,
     watch,
     setValue,
     control,
     handleSubmit,
     formState: { isSubmitting },
   } = methods;
+  const active = watch('isActive');
   const audience = watch('audience');
   const imageUrl = watch('imageUrl');
   const message = watch('message');
-
-  useEffect(() => {
-    if (!open) return;
-    reset(
-      announcement
-        ? {
-            title: announcement.title,
-            message: announcement.message,
-            imageUrl: announcement.image_url ?? '',
-            linkUrl: announcement.link_url ?? '',
-            buttonLabel: announcement.button_label ?? '',
-            audience: announcement.audience,
-            roleTargets: announcement.role_targets ?? [],
-            priority: announcement.priority,
-            isActive: announcement.is_active,
-            startsAt: announcement.starts_at,
-            endsAt: announcement.ends_at,
-          }
-        : EMPTY_VALUES
-    );
-    setUploadFile(null);
-    setSubmitError('');
-    setUploadError('');
-  }, [announcement, open, reset]);
 
   useEffect(() => {
     if (audience !== 'roles') {
@@ -256,102 +248,136 @@ export function PopupAnnouncementDialog({ open, announcement, onClose, onSaved }
           }
         )
       );
-      await onSaved(announcement ? 'แก้ไขประกาศแล้ว' : 'สร้างประกาศแล้ว');
-      onClose();
+      toast.success(announcement ? 'แก้ไขประกาศแล้ว' : 'สร้างประกาศแล้ว');
+      router.replace(paths.marketplace.popupAnnouncements);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'บันทึกประกาศไม่สำเร็จ');
     }
   });
 
-  const close = () => {
-    if (!isSubmitting && !uploading) onClose();
-  };
-
   return (
-    <Dialog open={open} onClose={close} fullWidth maxWidth="md">
+    <Container maxWidth={false} sx={{ py: 3, containerType: 'inline-size' }}>
+      <Button
+        component={RouterLink}
+        href={paths.marketplace.popupAnnouncements}
+        startIcon={<RiArrowLeftLine size={20} />}
+        disabled={isSubmitting || uploading}
+      >
+        กลับไปหน้าประกาศ
+      </Button>
+      <Typography component="h1" variant="h3" sx={{ mt: 2, mb: 3 }}>
+        {announcement ? 'แก้ไขประกาศ' : 'สร้างประกาศ'}
+      </Typography>
       <Form methods={methods} onSubmit={submit}>
-        <DialogTitle>{announcement ? 'แก้ไขประกาศ' : 'สร้างประกาศ'}</DialogTitle>
-        <DialogContent dividers>
-          <Stack spacing={2.5} py={2}>
-            {!!submitError && <Alert severity="error">{submitError}</Alert>}
-
-            <Field.Text name="title" required label="หัวข้อประกาศ" />
-            <Field.Text
-              name="message"
-              required
-              multiline
-              minRows={4}
-              label="รายละเอียด"
-              helperText={`${message.length}/3,000 ตัวอักษร`}
-            />
-
-            <Box>
-              <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                รูป Banner
+        <Box
+          sx={{
+            display: 'grid',
+            alignItems: 'start',
+            gap: { xs: 2, sm: 3 },
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            '@container (min-width: 860px)': {
+              gridTemplateColumns: 'minmax(0, 1fr) clamp(340px, 34%, 420px)',
+            },
+          }}
+        >
+          <Card sx={{ p: { xs: 2, sm: 3 } }}>
+            <Stack spacing={2.5}>
+              <Typography variant="h6" component="h2">
+                1. เนื้อหาประกาศ
               </Typography>
-              <Upload
-                value={uploadFile ?? imageUrl ?? null}
-                accept={{
-                  'image/jpeg': ['.jpg', '.jpeg'],
-                  'image/png': ['.png'],
-                  'image/webp': ['.webp'],
-                }}
-                maxSize={5 * 1024 * 1024}
-                loading={uploading}
-                disabled={uploading || isSubmitting}
-                onDrop={uploadImage}
-                onDelete={() => {
-                  setUploadFile(null);
-                  setValue('imageUrl', '', { shouldDirty: true, shouldValidate: true });
-                }}
-                onDropRejected={() =>
-                  setUploadError('รองรับเฉพาะ JPG, PNG หรือ WEBP ขนาดไม่เกิน 5 MB')
-                }
-                helperText={
-                  uploadError || 'ลากรูปมาวาง หรือกดเลือกไฟล์ · JPG, PNG, WEBP ไม่เกิน 5 MB'
-                }
-                error={Boolean(uploadError)}
-                sx={{ height: 190 }}
-              />
-            </Box>
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+              <Field.Text name="title" required label="หัวข้อประกาศ" />
               <Field.Text
-                name="linkUrl"
-                label="ลิงก์ปุ่ม"
-                placeholder="/products หรือ https://..."
+                name="message"
+                required
+                multiline
+                minRows={4}
+                label="รายละเอียด"
+                helperText={`${message.length}/3,000 ตัวอักษร`}
               />
-              <Field.Text name="buttonLabel" label="ข้อความบนปุ่ม" placeholder="ดูรายละเอียด" />
+
+              <Box>
+                <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                  รูปแบนเนอร์ (ไม่บังคับ)
+                </Typography>
+                <Upload
+                  value={uploadFile ?? imageUrl ?? null}
+                  accept={{
+                    'image/jpeg': ['.jpg', '.jpeg'],
+                    'image/png': ['.png'],
+                    'image/webp': ['.webp'],
+                  }}
+                  maxSize={5 * 1024 * 1024}
+                  loading={uploading}
+                  disabled={uploading || isSubmitting}
+                  onDrop={uploadImage}
+                  onDelete={() => {
+                    setUploadFile(null);
+                    setValue('imageUrl', '', { shouldDirty: true, shouldValidate: true });
+                  }}
+                  onDropRejected={() =>
+                    setUploadError('รองรับเฉพาะ JPG, PNG หรือ WEBP ขนาดไม่เกิน 5 MB')
+                  }
+                  helperText={
+                    uploadError || 'ลากรูปมาวาง หรือกดเลือกไฟล์ · JPG, PNG, WEBP ไม่เกิน 5 MB'
+                  }
+                  error={Boolean(uploadError)}
+                  sx={uploadFile || imageUrl ? { minHeight: 0, p: 0 } : { minHeight: 180 }}
+                  slotProps={{
+                    singlePreview: {
+                      sx: {
+                        position: 'relative',
+                        height: 'auto',
+                        '& > img': { display: 'block', height: 'auto', objectFit: 'cover' },
+                      },
+                    },
+                  }}
+                />
+              </Box>
+
+              <Divider />
+              <Typography variant="h6" component="h2">
+                2. ปุ่มลิงก์ (ไม่บังคับ)
+              </Typography>
+              <Box
+                sx={{
+                  display: 'grid',
+                  gap: 2,
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+                }}
+              >
+                <Field.Text
+                  name="linkUrl"
+                  label="ลิงก์ปุ่ม"
+                  placeholder="/products หรือ https://..."
+                />
+                <Field.Text name="buttonLabel" label="ข้อความบนปุ่ม" placeholder="ดูรายละเอียด" />
+              </Box>
             </Stack>
+          </Card>
+          <Card sx={{ p: { xs: 2, sm: 3 } }}>
+            <Stack spacing={2.5}>
+              <Typography variant="h6" component="h2">
+                3. การแสดงผล
+              </Typography>
+              <Field.Select name="audience" label="กลุ่มผู้ชม">
+                {Object.entries(ANNOUNCEMENT_AUDIENCE_LABELS).map(([value, label]) => (
+                  <MenuItem key={value} value={value}>
+                    {label}
+                  </MenuItem>
+                ))}
+              </Field.Select>
 
-            <Field.Select name="audience" label="กลุ่มผู้ชม">
-              {Object.entries(ANNOUNCEMENT_AUDIENCE_LABELS).map(([value, label]) => (
-                <MenuItem key={value} value={value}>
-                  {label}
-                </MenuItem>
-              ))}
-            </Field.Select>
+              {audience === 'roles' && (
+                <Field.MultiSelect
+                  checkbox
+                  name="roleTargets"
+                  label="บทบาทที่เห็นประกาศ"
+                  options={ROLE_OPTIONS}
+                />
+              )}
 
-            {audience === 'roles' && (
-              <Field.MultiSelect
-                checkbox
-                name="roleTargets"
-                label="Role ที่เห็นประกาศ"
-                options={ROLE_OPTIONS}
-              />
-            )}
-
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-              <Field.DateTimePicker
-                name="startsAt"
-                label="เริ่มแสดง"
-                slotProps={{ textField: { fullWidth: true } }}
-              />
-              <Field.DateTimePicker
-                name="endsAt"
-                label="สิ้นสุด"
-                slotProps={{ textField: { fullWidth: true } }}
-              />
+              <AdScheduleFields />
               <Controller
                 name="priority"
                 control={control}
@@ -361,27 +387,52 @@ export function PopupAnnouncementDialog({ open, announcement, onClose, onSaved }
                     type="number"
                     label="ลำดับ"
                     error={Boolean(error)}
-                    helperText={error?.message || 'มากแสดงก่อน'}
+                    helperText={error?.message || 'เลขมากจะแสดงก่อน'}
                     onChange={(event) => field.onChange(Number(event.target.value))}
                     slotProps={{ htmlInput: { min: 0, max: 999, step: 1 } }}
-                    sx={{ width: { md: 160 }, flexShrink: 0 }}
+                    fullWidth
                   />
                 )}
               />
-            </Stack>
 
-            <Field.Switch name="isActive" label="เปิดใช้งานประกาศ" />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button color="inherit" disabled={isSubmitting || uploading} onClick={close}>
-            ยกเลิก
-          </Button>
-          <Button type="submit" variant="contained" loading={isSubmitting} disabled={uploading}>
-            บันทึก
-          </Button>
-        </DialogActions>
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                flexWrap="wrap"
+                gap={1}
+              >
+                <Field.Switch name="isActive" label="เปิดใช้งานประกาศ" />
+                <Chip
+                  size="small"
+                  variant="soft"
+                  color={active ? 'success' : 'default'}
+                  label={active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}
+                />
+              </Stack>
+              {!!submitError && <Alert severity="error">{submitError}</Alert>}
+            </Stack>
+            <Stack
+              direction="row"
+              justifyContent="flex-end"
+              spacing={1.5}
+              sx={{ mt: 3, pt: 2, borderTop: 1, borderColor: 'divider' }}
+            >
+              <Button
+                color="inherit"
+                disabled={isSubmitting || uploading}
+                component={RouterLink}
+                href={paths.marketplace.popupAnnouncements}
+              >
+                ยกเลิก
+              </Button>
+              <Button type="submit" variant="contained" loading={isSubmitting} disabled={uploading}>
+                บันทึก
+              </Button>
+            </Stack>
+          </Card>
+        </Box>
       </Form>
-    </Dialog>
+    </Container>
   );
 }

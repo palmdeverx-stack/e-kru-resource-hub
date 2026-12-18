@@ -20,9 +20,9 @@ import CircularProgress from '@mui/material/CircularProgress';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
-import { Editor } from 'src/components/editor';
-import { editorClasses } from 'src/components/editor/classes';
 import { RiCloseLine, RiExternalLinkLine } from 'src/components/remix-icon';
+
+import { LegalDocumentContent } from './legal-document-content';
 
 type Props = {
   open: boolean;
@@ -151,34 +151,7 @@ export function MarketplaceLegalDocumentDialog({
                 {document.summary}
               </Alert>
             )}
-            <Editor
-              key={document.id}
-              editable={false}
-              value={document.content_html}
-              sx={{
-                minHeight: 0,
-                border: 0,
-                opacity: '1 !important',
-                [`.${editorClasses.toolbar.root}`]: { display: 'none' },
-                [`.${editorClasses.content.root}`]: {
-                  overflow: 'visible',
-                  bgcolor: 'transparent',
-                  '& .tiptap.ProseMirror': {
-                    px: 0,
-                    fontSize: { xs: 15, sm: 16 },
-                    lineHeight: 1.85,
-                    overflowWrap: 'anywhere',
-                    '& img': { maxWidth: 1, height: 'auto' },
-                    '& table': {
-                      width: 1,
-                      display: 'block',
-                      overflowX: 'auto',
-                      whiteSpace: 'nowrap',
-                    },
-                  },
-                },
-              }}
-            />
+            <LegalDocumentContent key={document.id} html={document.content_html} />
           </>
         )}
       </DialogContent>

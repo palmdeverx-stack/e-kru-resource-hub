@@ -5,6 +5,7 @@ import { unstable_cache } from 'next/cache';
 import { supabaseAdmin } from 'src/lib/supabase-admin';
 
 import { getPublicSellerBadges } from './seller-badges';
+import { getSellerProfileCompletionsByIds } from './seller-completion';
 import { getSellerProfileCompletion } from '../../shared/seller-completion';
 
 type ProductRatingRow = {
@@ -20,7 +21,7 @@ async function loadLegacyPublicStoreDirectory(search: string, page: number, limi
   let query = supabaseAdmin
     .from('marketplace_sellers')
     .select(
-      'id, display_name, display_name_en, slug, logo_url, cover_url, bio, seller_type, owner_role, seller_name, phone, contact_email, seller_agreement_accepted_at, copyright_confirmed_at, fee_agreement_accepted_at, pdpa_accepted_at, document_count:marketplace_seller_documents(count), payout_count:marketplace_seller_payout_accounts(count)',
+      'id, display_name, display_name_en, slug, logo_url, cover_url, bio, seller_type, owner_role, seller_name, phone, contact_email, seller_agreement_accepted_at, copyright_confirmed_at, fee_agreement_accepted_at, pdpa_accepted_at, documents:marketplace_seller_documents(document_type), payout_count:marketplace_seller_payout_accounts(count)',
       { count: 'exact' }
     )
     .eq('status', 'active')
@@ -108,7 +109,6 @@ async function loadLegacyPublicStoreDirectory(search: string, page: number, limi
       seller_type: seller.seller_type,
       profile_completion: getSellerProfileCompletion({
         ...seller,
-        has_documents: relationCount(seller.document_count) > 0,
         has_payout_account: relationCount(seller.payout_count) > 0,
       }),
       is_system_store: false,
@@ -143,14 +143,22 @@ async function loadPublicStoreDirectory(search: string, page: number, limit: num
   }
   if (error) throw new Error(error.message);
   if (!data || !Array.isArray(data.stores)) throw new Error('Invalid store directory response');
-  return { ...data, updatedAt: new Date().toISOString() } as Awaited<
-    ReturnType<typeof loadLegacyPublicStoreDirectory>
-  >;
+  // The directory RPC counts all uploads, including store artwork.
+  const directory = data as Awaited<ReturnType<typeof loadLegacyPublicStoreDirectory>>;
+  const scores = await getSellerProfileCompletionsByIds(directory.stores.map((store) => store.id));
+  return {
+    ...directory,
+    stores: directory.stores.map((store) => ({
+      ...store,
+      profile_completion: scores.get(store.id) ?? 0,
+    })),
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 // This directory contains only public store cards, never account or finance data.
 export const getPublicStoreDirectory = unstable_cache(
   loadPublicStoreDirectory,
-  ['public-store-directory-rpc-v2'],
+  ['public-store-directory-rpc-v3'],
   { revalidate: 60, tags: ['public-store-directory'] }
 );

@@ -11,6 +11,31 @@ import { getPublicProductSeo } from 'src/sections/marketplace/seo/server';
 const fail = (status: number, message: string) => Response.json({ message }, { status });
 const unknownResult = 'ยังยืนยันผลไม่ได้ โปรดตรวจเพจ E-KRU ก่อนโพสต์ซ้ำ';
 
+// Meta messages may contain request details. Only expose numeric codes and local guidance.
+function facebookFailure(status: number, error?: { code?: unknown; error_subcode?: unknown }) {
+  const code =
+    typeof error?.code === 'number' && Number.isSafeInteger(error.code) ? error.code : null;
+  const subcode =
+    typeof error?.error_subcode === 'number' && Number.isSafeInteger(error.error_subcode)
+      ? error.error_subcode
+      : null;
+  const reference =
+    code === null ? `HTTP ${status}` : [code, subcode].filter((n) => n !== null).join('/');
+  let message = 'Facebook ปฏิเสธโพสต์ กรุณาตรวจการตั้งค่าเพจและลิงก์สินค้า';
+  if (code === 190 || code === 102) {
+    message =
+      subcode === 463
+        ? 'โทเคนเพจหมดอายุหรือใช้ไม่ได้แล้ว กรุณาออก Page Access Token ใหม่และอัปเดตบนเซิร์ฟเวอร์'
+        : 'Facebook ไม่ยอมรับโทเคน กรุณาตรวจ Page Access Token ของเพจ E-KRU บนเซิร์ฟเวอร์';
+  } else if (code === 10 || (code !== null && code >= 200 && code < 300)) {
+    message =
+      'สิทธิ์ไม่เพียงพอ กรุณาตรวจสิทธิ์สร้างเนื้อหาในเพจ E-KRU และ pages_manage_posts ของแอป';
+  } else if (status === 429 || code === 4 || code === 17) {
+    message = 'Facebook จำกัดจำนวนคำขอชั่วคราว กรุณารอก่อนลองใหม่';
+  }
+  return fail(502, `${message} (Meta ${reference})`);
+}
+
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const csrf = rejectCrossSiteMutation(request);
   if (csrf) return csrf;
@@ -38,6 +63,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const product = await getPublicProductSeo(id);
   if (!product) return fail(404, 'ไม่พบสินค้าที่เผยแพร่สู่สาธารณะ');
+
+  if (product.facebookShareAllowed !== true) {
+    return fail(403, 'ผู้ขายยังไม่ได้อนุญาตให้แชร์สินค้านี้บนเพจ Facebook ของ E-KRU');
+  }
 
   const allowed = await isActionAllowed({
     request,
@@ -67,9 +96,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       signal: AbortSignal.timeout(15000),
     });
     if (response.status >= 500) return fail(502, unknownResult);
-    if (!response.ok)
-      return fail(502, 'Facebook ปฏิเสธโพสต์ กรุณาตรวจ ID เพจ โทเคน สิทธิ์ และลิงก์สินค้า');
-    const result = await response.json();
+    const result = await response.json().catch(() => null);
+    if (!response.ok || result?.error) return facebookFailure(response.status, result?.error);
     if (!result?.id) return fail(502, unknownResult);
     return Response.json({ postId: result.id });
   } catch {

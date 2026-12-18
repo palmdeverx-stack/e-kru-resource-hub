@@ -21,6 +21,7 @@ import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import Container from '@mui/material/Container';
 import TableHead from '@mui/material/TableHead';
+import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
 import Autocomplete from '@mui/material/Autocomplete';
@@ -30,6 +31,7 @@ import TableContainer from '@mui/material/TableContainer';
 
 import { apiFetch as fetch } from 'src/lib/api-fetch';
 
+import { Lightbox } from 'src/components/lightbox';
 import { SplashScreen } from 'src/components/loading-screen';
 import { TablePaginationCustom } from 'src/components/table/table-pagination-custom';
 import {
@@ -608,9 +610,6 @@ export function MarketplaceProductApprovalView() {
 
 function ProductReviewDetail({ product }: { product: ReviewProduct }) {
   const pricing = getMarketplacePricing(product);
-  const images = [...(product.images ?? [])].sort((a, b) => a.position - b.position);
-  const cover =
-    images.find((image) => image.is_cover)?.url ?? images[0]?.url ?? product.cover_url ?? '';
   const featureKeys = product.grants_feature_keys?.length
     ? product.grants_feature_keys
     : product.grants_feature_key
@@ -638,59 +637,7 @@ function ProductReviewDetail({ product }: { product: ReviewProduct }) {
           gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.35fr) minmax(280px, 0.65fr)' },
         }}
       >
-        <Box>
-          <Box
-            sx={{
-              width: 1,
-              aspectRatio: '16 / 10',
-              display: 'grid',
-              overflow: 'hidden',
-              borderRadius: 2.5,
-              placeItems: 'center',
-              bgcolor: 'background.neutral',
-              border: '1px solid',
-              borderColor: 'divider',
-            }}
-          >
-            {cover ? (
-              <Box
-                component="img"
-                src={cover}
-                alt={product.title}
-                sx={{ width: 1, height: 1, objectFit: 'contain' }}
-              />
-            ) : (
-              <RiBookOpenLine size={64} />
-            )}
-          </Box>
-          {images.length > 1 && (
-            <Box
-              sx={{
-                gap: 1,
-                mt: 1.25,
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
-              }}
-            >
-              {images.map((image, index) => (
-                <Box
-                  key={image.id}
-                  component="img"
-                  src={image.url}
-                  alt={`${product.title} รูปที่ ${index + 1}`}
-                  sx={{
-                    width: 1,
-                    height: 72,
-                    objectFit: 'cover',
-                    borderRadius: 1.5,
-                    border: '1px solid',
-                    borderColor: image.is_cover ? 'primary.main' : 'divider',
-                  }}
-                />
-              ))}
-            </Box>
-          )}
-        </Box>
+        <ReviewGallery key={product.id} product={product} />
 
         <Stack spacing={2}>
           <Box>
@@ -1440,4 +1387,101 @@ function StatusChip({ status }: { status: MarketplaceProduct['status'] }) {
     return <Chip size="small" color="error" label="ไม่ผ่าน" variant="soft" />;
   }
   return <Chip size="small" color="warning" label="รอตรวจสอบ" variant="soft" />;
+}
+
+function ReviewGallery({ product }: { product: ReviewProduct }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const images = [...(product.images ?? [])]
+    .sort((a, b) => a.position - b.position)
+    .flatMap((image) => (image.url ? [{ src: image.url, cover: image.is_cover }] : []));
+  if (!images.length && product.cover_url) images.push({ src: product.cover_url, cover: true });
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      images.findIndex((image) => image.cover)
+    )
+  );
+  const slides = images.map(({ src }, i) => ({ src, alt: `${product.title} รูปที่ ${i + 1}` }));
+  const current = slides[index] ?? slides[0];
+
+  return (
+    <Box
+      ref={root}
+      sx={{ minWidth: 0 }}
+      onKeyDown={(event) => {
+        // Escape should close the lightbox without dismissing the review dialog.
+        if (open && event.key === 'Escape') event.stopPropagation();
+      }}
+    >
+      <ButtonBase
+        disabled={!current}
+        aria-label={current ? `ขยายภาพ ${current.alt}` : 'ไม่มีภาพสินค้า'}
+        onClick={() => setOpen(true)}
+        sx={{
+          width: 1,
+          aspectRatio: '16 / 10',
+          overflow: 'hidden',
+          borderRadius: 2.5,
+          bgcolor: 'background.neutral',
+          border: '1px solid',
+          borderColor: 'divider',
+          cursor: 'zoom-in',
+          '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main' },
+        }}
+      >
+        {current ? (
+          <Box
+            component="img"
+            {...current}
+            sx={{ position: 'absolute', inset: 0, width: 1, height: 1, objectFit: 'contain' }}
+          />
+        ) : (
+          <RiBookOpenLine size={64} />
+        )}
+      </ButtonBase>
+      {slides.length > 1 && (
+        <Box
+          sx={{
+            gap: 1,
+            mt: 1.25,
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
+          }}
+        >
+          {slides.map((slide, i) => (
+            <ButtonBase
+              key={i}
+              aria-pressed={index === i}
+              onClick={() => setIndex(i)}
+              sx={{
+                height: 72,
+                overflow: 'hidden',
+                borderRadius: 1.5,
+                border: '2px solid',
+                borderColor: index === i ? 'primary.main' : 'divider',
+                '&:hover, &.Mui-focusVisible': { borderColor: 'primary.main' },
+              }}
+            >
+              <Box component="img" {...slide} sx={{ width: 1, height: 1, objectFit: 'cover' }} />
+            </ButtonBase>
+          ))}
+        </Box>
+      )}
+      {current && (
+        <Lightbox
+          open={open}
+          close={() => setOpen(false)}
+          slides={slides}
+          index={index}
+          portal={{ root: root.current ?? undefined }}
+          onGetCurrentIndex={setIndex}
+          disableVideo
+          disableCaptions
+          disableSlideshow
+          disableThumbnails={slides.length < 2}
+        />
+      )}
+    </Box>
+  );
 }

@@ -114,6 +114,7 @@ export default async function Page() {
       />
       <MarketplaceLandingView
         initialStats={publicStats}
+        memoSlug={memoTemplate?.slug}
         memoMetrics={memoMetrics}
         paidMemoTemplate={paidMemoTemplate}
         memoThumbnail={

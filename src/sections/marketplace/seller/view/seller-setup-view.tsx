@@ -21,6 +21,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Accordion from '@mui/material/Accordion';
 import TextField from '@mui/material/TextField';
 import Container from '@mui/material/Container';
+import { useTheme } from '@mui/material/styles';
 import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import InputAdornment from '@mui/material/InputAdornment';
@@ -51,6 +52,8 @@ import {
   RiShieldCheckLine,
   RiLockPasswordLine,
   RiUploadCloud2Line,
+  RiVerifiedBadgeFill,
+  RiVerifiedBadgeLine,
   RiCheckboxCircleLine,
 } from 'src/components/remix-icon';
 
@@ -59,7 +62,13 @@ import { useAuthContext } from 'src/auth/hooks';
 import { getSeller, saveSeller } from '../../shared/api';
 import { AgreementReadDialog } from './agreement-read-dialog';
 import { ThaiBankAutocomplete } from '../../shared/bank-autocomplete';
+import { getSellerCompletionStyles } from './seller-completion-styles';
 import { DocumentPreviewDialog } from '../../shared/document-preview-dialog';
+import {
+  isSellerProfileVerified,
+  getSellerProfileCompletion,
+  VERIFIED_SELLER_COMPLETION_THRESHOLD,
+} from '../../shared/seller-completion';
 import {
   SELLER_ASSET_UPLOAD_ACCEPT,
   SELLER_ASSET_UPLOAD_MAX_MB,
@@ -579,6 +588,8 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
       setError('กรุณากรอกข้อมูลที่จำเป็นและยอมรับข้อตกลงทั้ง 4 ข้อ');
     }
   );
+
+  const theme = useTheme();
 
   if (loading) {
     return <SplashScreen />;
@@ -1115,6 +1126,23 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
     activeStep,
     Math.max(0, Math.min(STEPS.length - 1, (seller?.wizard_step ?? 1) - 1))
   );
+  const profileScore = getSellerProfileCompletion({
+    display_name: form.displayName.trim(),
+    bio: form.bio.trim(),
+    logo_url: seller?.logo_url,
+    cover_url: seller?.cover_url,
+    seller_name: form.sellerName.trim(),
+    phone: form.phone.trim(),
+    contact_email: form.contactEmail.trim(),
+    has_payout_account: isStepComplete(2),
+    has_agreements: isStepComplete(4),
+    documents: seller?.documents,
+  });
+  const verified = isSellerProfileVerified(profileScore);
+  const VerifyIcon = verified ? RiVerifiedBadgeFill : RiVerifiedBadgeLine;
+  const verificationLabel = verified
+    ? `โปรไฟล์ปัจจุบันผ่านเกณฑ์ ${profileScore}%`
+    : `โปรไฟล์ปัจจุบันครบ ${profileScore}% ต้องครบอย่างน้อย ${VERIFIED_SELLER_COMPLETION_THRESHOLD}% เพื่อรับเครื่องหมายยืนยัน`;
   const completedCount = STEPS.filter((_, index) => isStepComplete(index)).length;
   const storeReadiness =
     seller?.status === 'active'
@@ -1124,6 +1152,8 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
         : seller?.status === 'pending' || completedCount === STEPS.length
           ? { label: 'รอตรวจสอบ', color: 'warning' as const }
           : { label: 'ข้อมูลไม่ครบ', color: 'default' as const };
+
+  const completionStyles = getSellerCompletionStyles(theme, profileScore, storeReadiness.color === 'warning');
 
   return (
     <FormProvider {...methods}>
@@ -1162,40 +1192,54 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
                 : 'บันทึกร่างได้ทุกขั้น และส่งให้ผู้ดูแลตรวจสอบเมื่อข้อมูลครบ'}
             </Typography>
           </Box>
-          <Box sx={{ width: { xs: 1, md: 240 }, flexShrink: 0 }}>
-            <Stack
-              direction="row"
-              justifyContent="space-between"
-              alignItems="center"
-              sx={{ mb: 1 }}
-            >
-              <Typography variant="caption" color="text.secondary">
-                ความคืบหน้า
-              </Typography>
-              <Chip
-                size="small"
-                variant="soft"
-                color={storeReadiness.color}
-                label={storeReadiness.label}
+          <Stack
+            direction="row"
+            alignItems="center"
+            spacing={1.5}
+            sx={{ width: { xs: 1, md: 320 }, flexShrink: 0 }}
+          >
+            <Tooltip title={verificationLabel} arrow enterTouchDelay={0}>
+              <IconButton
+                type="button"
+                aria-label={verificationLabel}
+                sx={{ p: 0, color: verified ? 'primary.main' : 'text.disabled' }}
+              >
+                <VerifyIcon size={56} />
+              </IconButton>
+            </Tooltip>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Stack
+                direction="row"
+                justifyContent="space-between"
+                alignItems="center"
+                sx={{ mb: 1 }}
+              >
+                <Typography variant="h5" sx={{ ...completionStyles.badge, fontWeight: 700, lineHeight: 1.2 }}>
+                  {profileScore}%
+                </Typography>
+                <Chip
+                  size="small"
+                  variant="soft"
+                  color={storeReadiness.color}
+                  label={storeReadiness.label}
+                />
+              </Stack>
+              <LinearProgress
+                variant="determinate"
+                aria-label="ความครบถ้วนของโปรไฟล์"
+                value={profileScore}
+                sx={{ ...completionStyles.bar, height: { xs: 5, sm: 8 } }}
               />
-            </Stack>
-            <LinearProgress
-              variant="determinate"
-              color={storeReadiness.color === 'default' ? 'primary' : storeReadiness.color}
-              value={(completedCount / STEPS.length) * 100}
-              sx={{ height: { xs: 5, sm: 8 }, borderRadius: 8 }}
-            />
-            <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.75 }}>
-              <Typography variant="caption" color="text.secondary">
-                {storeReadiness.label === 'ข้อมูลไม่ครบ'
-                  ? 'กรุณากรอกข้อมูลให้ครบทุกขั้นตอน'
-                  : 'สถานะร้านค้า'}
-              </Typography>
-              <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                {completedCount}/{STEPS.length} ขั้นตอน
-              </Typography>
-            </Stack>
-          </Box>
+              <Stack direction="row" justifyContent="space-between" flexWrap="wrap" sx={{ mt: 0.75 }}>
+                <Typography variant="caption" color="text.secondary">
+                  ความครบถ้วนของโปรไฟล์
+                </Typography>
+                <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                  {completedCount}/{STEPS.length} ขั้นตอน
+                </Typography>
+              </Stack>
+            </Box>
+          </Stack>
         </Stack>
 
         <Accordion
@@ -1484,7 +1528,7 @@ export function MarketplaceSellerSetupView({ mode = 'setup' }: { mode?: 'setup' 
                 >
                   ขั้นตอนที่ {activeStep + 1} จาก {STEPS.length}
                 </Typography>
-                <Typography variant="h5" sx={{ fontSize: { xs: 18, sm: 20 }, fontWeight: 500 }}>
+                <Typography variant="h5" sx={{ fontSize: { xs: 18, sm: 20 }, fontWeight: 700 }}>
                   {activeStepMeta.title}
                 </Typography>
                 <Typography
