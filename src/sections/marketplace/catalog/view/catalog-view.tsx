@@ -54,6 +54,7 @@ import {
 
 import { useAuthContext } from 'src/auth/hooks';
 
+import { findFestival } from '../festivals';
 import { getProducts, getCategories } from '../../shared/api';
 import { MARKETPLACE_CATEGORIES } from '../../shared/constants';
 import { MarketplaceProductCard } from '../../shared/product-card';
@@ -156,6 +157,7 @@ export function MarketplaceCatalogView() {
     new Intl.NumberFormat(currentLang.numberFormat.code).format(value);
   const router = useRouter();
   const searchParams = useSearchParams();
+  const festival = findFestival(searchParams.get('festival'));
   const requestedCategory = searchParams.get('category') || 'all';
   const requestedGradeGroup = normalizeGradeGroup(searchParams.get('grade'));
   const requestedSearch = searchParams.get('q')?.trim() || '';
@@ -179,6 +181,7 @@ export function MarketplaceCatalogView() {
   const fetchProductPage = useCallback(
     (params: Parameters<typeof getProducts>[0]) => {
       const normalized = {
+        festival: params?.festival,
         q: params?.q || '',
         category: params?.category || 'all',
         price: params?.price ?? 'all',
@@ -239,6 +242,7 @@ export function MarketplaceCatalogView() {
       user?.id ?? 'guest',
       user?.role ?? 'guest',
       debouncedSearch,
+      festival?.id,
       category,
       gradeGroup,
       priceFilter,
@@ -246,6 +250,7 @@ export function MarketplaceCatalogView() {
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       fetchProductPage({
+        festival: festival?.id,
         q: debouncedSearch,
         excludeOfficial: true,
         category,
@@ -326,11 +331,13 @@ export function MarketplaceCatalogView() {
   const updateCatalogUrl = (
     nextCategory: string,
     nextGradeGroup: GradeGroup,
-    nextSearch = search
+    nextSearch = search,
+    nextFestival: string | null = festival?.id ?? null
   ) => {
     const params = new URLSearchParams();
     if (nextCategory !== 'all') params.set('category', nextCategory);
     if (nextGradeGroup !== 'all') params.set('grade', nextGradeGroup);
+    if (nextFestival) params.set('festival', nextFestival);
     if (nextSearch.trim()) params.set('q', nextSearch.trim());
     const query = params.toString();
 
@@ -600,6 +607,14 @@ export function MarketplaceCatalogView() {
                 {t('catalog.products.description')}
               </Typography>
             </Box>
+            {festival && (
+              <Chip
+                color="primary"
+                variant="soft"
+                label={currentLang.value.startsWith('en') ? festival.en : festival.th}
+                onDelete={() => updateCatalogUrl(category, gradeGroup, search, null)}
+              />
+            )}
             {gradeGroup !== 'all' && (
               <Chip
                 color="primary"

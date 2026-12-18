@@ -73,6 +73,8 @@ import { useAuthContext } from 'src/auth/hooks';
 
 import { getProducts } from '../../shared/api';
 import { useNearViewport } from '../hooks/use-near-viewport';
+import { TrendingProducts } from '../components/trending-products';
+import { FestivalProducts } from '../components/festival-products';
 import { MarketplaceProductCard } from '../../shared/product-card';
 import { DocumentCard } from '../../account/components/document-card';
 
@@ -1024,6 +1026,10 @@ export function MarketplaceLandingView({
           </Stack>
         </Container>
       </Box>
+
+      <TrendingProducts />
+
+      <FestivalProducts />
 
       {(bestSellingProductsLoading || bestSellingProducts.length > 0) && (
         <Box sx={{ py: { xs: 5, md: 7 } }}>

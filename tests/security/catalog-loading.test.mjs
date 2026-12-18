@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import test from 'node:test';
 import ts from 'typescript';
+import * as festivals from '../../src/sections/marketplace/catalog/festivals.ts';
 
-function catalog({ databaseError = null, officialSellerIds = ['official-seller'], caller = null } = {}) {
+function catalog({ rankings = [], databaseError = null, officialSellerIds = ['official-seller'], caller = null } = {}) {
   const calls = [];
   const filters = [];
   const products = Array.from({ length: 14 }, (_, index) => ({
@@ -25,18 +26,22 @@ function catalog({ databaseError = null, officialSellerIds = ['official-seller']
         neq: (key, value) => { filters.push(['neq', key, value]); return query; },
         in: (key, values) => { filters.push(['in', key, values]); if (table === 'marketplace_products' && key === 'seller_id') rows = rows.filter(row => values.includes(row.seller_id)); return query; },
         not: (key, operator, value) => { filters.push(['not', key, operator, value]); if (key === 'seller_id') rows = rows.filter(row => !value.slice(1, -1).split(',').includes(row.seller_id)); return query; },
-        or: () => query, gt: () => query,
+        or: value => { filters.push(['or', value]); return query; }, gt: () => query,
         range: (start, end) => { from = start; to = end; return query; },
         then: resolve => resolve({ data: table === 'marketplace_products' ? rows.slice(from, to + 1) : table === 'marketplace_sellers' ? officialSellerIds.map(id => ({ id })) : [], error: databaseError }),
       };
       return query;
     },
     rpc: async name => {
+      if (name === 'marketplace_trending_products') {
+        return { data: rankings.map(product_id => ({ product_id })), error: databaseError };
+      }
       assert.equal(name, 'marketplace_product_engagement_counts');
       return { data: products.map(product => ({ product_id: product.id, views: 3, purchases: 2 })) };
     },
   };
   const mocks = {
+    'src/sections/marketplace/catalog/festivals': festivals,
     'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
     'src/lib/auth-token': { requireAuthenticated: () => caller },
     'src/lib/supabase-admin': { supabaseAdmin: database },
@@ -118,4 +123,34 @@ test('community catalog remains populated when no official sellers exist', async
   const result = await catalog({ officialSellerIds: [] }).GET({ url: 'https://example.test/products?cards=1&excludeOfficial=1' });
   assert.equal(result.status, 200);
   assert.equal(result.body.products.length, 14);
+});
+
+test('festival filters are allowlisted and combined with publication and price filters', async () => {
+  const api = catalog();
+  const url = 'https://example.test/products?cards=1&price=free&festival=';
+  assert.equal((await api.GET({ url: url + 'bad,price.gt.0' })).status, 400);
+  assert.equal(api.calls.length, 0);
+  assert.equal((await api.GET({ url: url + 'christmas' })).status, 200);
+  assert.ok(api.filters.some(([op, key, value]) => op === 'eq' && key === 'status' && value === 'published'));
+  assert.ok(api.filters.some(([op, key, value]) => op === 'eq' && key === 'price' && value === 0));
+  const filter = api.filters.find(([op, expr]) => op === 'or' && expr.includes('Christmas'))[1];
+  assert.match(filter, /คริสต์มาส/);
+  assert.match(filter, /short_description_en/);
+  assert.doesNotMatch(filter, /สงกรานต์/);
+  assert.equal(festivals.festivalsByMonth(4)[0].id, 'songkran');
+  assert.ok(festivals.festivalFilter('all').includes('สงกรานต์'));
+});
+
+test('trending preserves ranked order across pages, skips hidden rows and retains engagement', async () => {
+  const api = catalog({ rankings: ['product-7', 'hidden', 'product-3', 'product-9'] });
+  const url = 'https://example.test/products?trending=1&cards=1&limit=2';
+  const first = await api.GET({ url });
+  assert.deepEqual(Array.from(first.body.products, p => p.id), ['product-7', 'product-3']);
+  assert.equal(first.body.products[0].engagement.purchases, 2);
+  assert.equal(first.body.hasMore, true);
+  const last = await api.GET({ url: url + '&page=2' });
+  assert.deepEqual(Array.from(last.body.products, p => p.id), ['product-9']);
+  assert.equal(last.body.hasMore, false);
+  assert.equal((await catalog().GET({ url })).body.products.length, 0);
+  assert.equal((await catalog({ databaseError: {} }).GET({ url })).status, 503);
 });

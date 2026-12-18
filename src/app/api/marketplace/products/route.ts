@@ -4,6 +4,7 @@ import { supabaseAdmin } from 'src/lib/supabase-admin';
 import { requireAuthenticated } from 'src/lib/auth-token';
 import { rejectCrossSiteMutation } from 'src/lib/request-security';
 
+import { festivalFilter } from 'src/sections/marketplace/catalog/festivals';
 import { managedOfficialSeller } from 'src/sections/marketplace/seller/server/owned-seller';
 import { getCatalogShippingVisibility } from 'src/sections/marketplace/shipping/server/config';
 import { withPublicSystemStoreFlag } from 'src/sections/marketplace/seller/server/public-seller';
@@ -102,6 +103,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'ไม่มีสิทธิ์จัดการสินค้าร้านทางการ' }, { status: 403 });
   }
   const excludeOfficial = !official && url.searchParams.get('excludeOfficial') === '1';
+  const festival = url.searchParams.get('festival');
+  const seasonalFilter = festival ? festivalFilter(festival) : null;
+  if (festival && !seasonalFilter) {
+    return NextResponse.json({ message: 'ไม่พบเทศกาลที่เลือก' }, { status: 400 });
+  }
+  const trending = !mine && url.searchParams.get('trending') === '1';
   const bestSeller = url.searchParams.get('bestSeller') === '1';
   const priceFilter = url.searchParams.get('price');
   const requestedGradeGroup = url.searchParams.get('grade');
@@ -214,8 +221,17 @@ export async function GET(request: Request) {
   }
 
   const purchaseCounts = new Map<string, number>();
-  let bestSellingProductIds: string[] | null = null;
-  if (!mine && bestSeller) {
+  let rankedProductIds: string[] | null = null;
+  if (trending) {
+    const { data, error: rankingError } = await supabaseAdmin.rpc('marketplace_trending_products');
+    if (rankingError) {
+      return NextResponse.json({ message: 'โหลดสินค้ากำลังมาแรงไม่สำเร็จ' }, { status: 503 });
+    }
+    rankedProductIds = (data ?? []).map((row: { product_id: string }) => row.product_id);
+    if (!rankedProductIds?.length) {
+      return NextResponse.json({ products: [], hasMore: false, nextPage: null });
+    }
+  } else if (!mine && bestSeller) {
     const { data: purchasedItems, error: purchasedItemsError } = await supabaseAdmin
       .from('marketplace_order_items')
       .select(
@@ -239,11 +255,11 @@ export async function GET(request: Request) {
         (purchaseCounts.get(item.product_id) ?? 0) + Number(item.quantity || 0)
       );
     });
-    bestSellingProductIds = [...purchaseCounts.entries()]
+    rankedProductIds = [...purchaseCounts.entries()]
       .sort((left, right) => right[1] - left[1])
       .map(([productId]) => productId);
 
-    if (!bestSellingProductIds.length) {
+    if (!rankedProductIds.length) {
       return NextResponse.json({ products: [], hasMore: false, nextPage: null });
     }
   }
@@ -303,11 +319,12 @@ export async function GET(request: Request) {
       ? query.not('seller_id', 'in', `(${officialSellerIds.join(',')})`)
       : query.in('seller_id', officialSellerIds);
   }
-  if (bestSellingProductIds) {
-    query = query.in('id', bestSellingProductIds.slice(0, offset + limit + 1));
+  if (rankedProductIds) {
+    query = query.in('id', trending ? rankedProductIds : rankedProductIds.slice(0, offset + limit + 1));
   }
   if (!mine && requestedSellerId) query = query.eq('seller_id', requestedSellerId);
   if (category && category !== 'all') query = query.eq('category', category);
+  if (seasonalFilter) query = query.or(seasonalFilter);
   if (gradeLevelIds) query = query.in('grade_levels.grade_level_id', gradeLevelIds);
   if (priceFilter === 'free') query = query.eq('price', 0);
   if (priceFilter === 'paid') query = query.gt('price', 0);
@@ -322,7 +339,7 @@ export async function GET(request: Request) {
     }
     query = query.or(filters.join(','));
   }
-  if (!bestSellingProductIds) query = query.range(offset, offset + limit);
+  if (!rankedProductIds) query = query.range(offset, offset + limit);
 
   const [{ data: products, error, count: exactProductCount }, mineCountResults] = await Promise.all(
     [
@@ -365,12 +382,12 @@ export async function GET(request: Request) {
   }
 
   const rows = products ?? [];
-  const orderedRows = bestSellingProductIds
-    ? bestSellingProductIds
+  const orderedRows = rankedProductIds
+    ? rankedProductIds
         .map((productId) => rows.find((product) => product.id === productId))
         .filter((product): product is NonNullable<typeof product> => Boolean(product))
     : rows;
-  const pagedRows = bestSellingProductIds
+  const pagedRows = rankedProductIds
     ? orderedRows.slice(offset, offset + limit + 1)
     : orderedRows;
   const hasMore = pagedRows.length > limit;
@@ -483,7 +500,7 @@ export async function GET(request: Request) {
       resolvedProduct,
       engagementCounts.get(String(resolvedProduct.id))
     );
-    if (bestSellingProductIds && product.engagement && typeof product.engagement === 'object') {
+    if (!trending && rankedProductIds && product.engagement && typeof product.engagement === 'object') {
       product.engagement = {
         ...(product.engagement as Record<string, unknown>),
         purchases: purchaseCounts.get(String(product.id)) ?? 0,
